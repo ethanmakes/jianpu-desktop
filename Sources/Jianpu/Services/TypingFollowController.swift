@@ -3,17 +3,19 @@ import Combine
 import Foundation
 import JianpuCore
 
-/// Monitors typing cadence (start typing / idle timeout) for automatic follow mode.
+/// Monitors typing cadence for automatic follow mode (both Beginner and Proficient styles).
 /// Privacy guarantee: never inspects characters, never stores or transmits any keystrokes.
 @MainActor
 final class TypingFollowController {
     private let appState: AppState
     private var globalMonitor: Any?
     private var idleTimer: Timer?
+    private var stallTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
     private var isPaused = false
     private var isManuallyHiddenInSession = false
+    private var wasAutoShownInProficientMode = false
     private var lastKeystrokeDate: Date?
 
     var isInputSourceAllowed: (() -> Bool)?
@@ -27,10 +29,16 @@ final class TypingFollowController {
         31, 32, 34, 35, 37, 38, 40, 41, 45, 46
     ]
 
-    /// Continuation keys (Space, Delete, Return, 1–9) that keep an active typing session alive.
-    private static let continuationKeyCodes: Set<UInt16> = [
-        18, 19, 20, 21, 22, 23, 25, 26, 28, 29, 36, 49, 51
+    /// Keys that commit or end a Chinese IME composition (Space, Return, Enter, Esc, 0–9, punctuation).
+    private static let commitKeyCodes: Set<UInt16> = [
+        18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+        30, 33, 36, 39, 43, 44, 47, 49, 53, 76
     ]
+
+    private static let backspaceKeyCode: UInt16 = 51
+
+    /// Continuation keys in beginner mode (keeps an active typing session alive).
+    private static let beginnerContinuationKeyCodes: Set<UInt16> = commitKeyCodes.union([backspaceKeyCode])
 
     init(appState: AppState) {
         self.appState = appState
@@ -52,6 +60,7 @@ final class TypingFollowController {
             NSEvent.removeMonitor(monitor)
         }
         idleTimer?.invalidate()
+        stallTimer?.invalidate()
     }
 
     private func bindState() {
@@ -64,6 +73,15 @@ final class TypingFollowController {
             }
             .store(in: &cancellables)
 
+        appState.$followStyle
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.resetSessionTimers()
+            }
+            .store(in: &cancellables)
+
         appState.$autoHideDelay
             .dropFirst()
             .receive(on: RunLoop.main)
@@ -72,15 +90,22 @@ final class TypingFollowController {
                 self.resetIdleTimer()
             }
             .store(in: &cancellables)
+
+        appState.$proficientPauseDelay
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.stallTimer != nil else { return }
+                self.resetStallTimer()
+            }
+            .store(in: &cancellables)
     }
 
     private func handlePositionModeChange(_ mode: PositionMode) {
         switch mode {
         case .fixed:
             stopMonitoring()
-            cancelIdleTimer()
-            isManuallyHiddenInSession = false
-            lastKeystrokeDate = nil
+            resetSessionTimers()
 
         case .follow:
             let trusted = FollowPositionLocator.isAccessibilityTrusted()
@@ -90,10 +115,17 @@ final class TypingFollowController {
                 return
             }
             appState.followPermissionNotice = nil
-            isManuallyHiddenInSession = false
-            lastKeystrokeDate = nil
+            resetSessionTimers()
             startMonitoring()
         }
+    }
+
+    private func resetSessionTimers() {
+        cancelIdleTimer()
+        cancelStallTimer()
+        isManuallyHiddenInSession = false
+        wasAutoShownInProficientMode = false
+        lastKeystrokeDate = nil
     }
 
     func recheckAccessibilityPermission() {
@@ -111,24 +143,29 @@ final class TypingFollowController {
         isPaused = paused
         if paused {
             cancelIdleTimer()
+            cancelStallTimer()
         }
     }
 
     func handleManualToggle(willBecomeVisible: Bool) {
         guard appState.positionMode == .follow else { return }
+        cancelIdleTimer()
+        cancelStallTimer()
+        wasAutoShownInProficientMode = false
+
         if willBecomeVisible {
             isManuallyHiddenInSession = false
-            cancelIdleTimer()
         } else {
             isManuallyHiddenInSession = true
             lastKeystrokeDate = Date()
-            cancelIdleTimer()
         }
     }
 
     func handleInputSourceChanged(isAllowed: Bool) {
         isManuallyHiddenInSession = false
+        wasAutoShownInProficientMode = false
         lastKeystrokeDate = nil
+        cancelStallTimer()
 
         guard appState.positionMode == .follow else { return }
         if !isAllowed {
@@ -143,7 +180,7 @@ final class TypingFollowController {
 
     private func fallbackToFixedModeWithNotice() {
         stopMonitoring()
-        cancelIdleTimer()
+        resetSessionTimers()
         appState.followPermissionNotice = "自动跟随模式需要「辅助功能」权限以感知打字节奏并定位输入框，已自动退回「固定」模式。授权后请重新切换到「跟随」。"
         if appState.positionMode != .fixed {
             appState.positionMode = .fixed
@@ -183,18 +220,27 @@ final class TypingFollowController {
             return
         }
 
+        switch appState.followStyle {
+        case .beginner:
+            processBeginnerKeyDown(keyCode: keyCode)
+        case .proficient:
+            processProficientKeyDown(keyCode: keyCode)
+        }
+    }
+
+    // MARK: - Beginner Mode (show on typing, hide on idle)
+
+    private func processBeginnerKeyDown(keyCode: UInt16) {
         let isLetter = Self.letterKeyCodes.contains(keyCode)
-        let isContinuation = Self.continuationKeyCodes.contains(keyCode)
+        let isContinuation = Self.beginnerContinuationKeyCodes.contains(keyCode)
         guard isLetter || isContinuation else { return }
 
         let now = Date()
 
         if isManuallyHiddenInSession {
             if let last = lastKeystrokeDate, now.timeIntervalSince(last) >= appState.autoHideDelay {
-                // Idle gap exceeded auto-hide delay -> start a fresh typing session
                 isManuallyHiddenInSession = false
             } else {
-                // Still within the suppressed session after manual hide
                 lastKeystrokeDate = now
                 return
             }
@@ -212,6 +258,61 @@ final class TypingFollowController {
         }
     }
 
+    // MARK: - Proficient Mode (quiet while fluent, show on stall, hide on resume or commit)
+
+    private func processProficientKeyDown(keyCode: UInt16) {
+        let isLetter = Self.letterKeyCodes.contains(keyCode)
+        let isCommit = Self.commitKeyCodes.contains(keyCode)
+        let isBackspace = keyCode == Self.backspaceKeyCode
+        guard isLetter || isCommit || isBackspace else { return }
+
+        let now = Date()
+
+        if isManuallyHiddenInSession {
+            let clearThreshold = max(appState.autoHideDelay, appState.proficientPauseDelay)
+            if let last = lastKeystrokeDate, now.timeIntervalSince(last) >= clearThreshold {
+                isManuallyHiddenInSession = false
+            } else {
+                lastKeystrokeDate = now
+                return
+            }
+        }
+
+        lastKeystrokeDate = now
+
+        if isCommit {
+            // User committed candidate or ended composition -> cancel stall timer & hide auto-shown rescue overlay
+            cancelStallTimer()
+            if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownInProficientMode = false
+                onAutoHide?()
+            }
+            return
+        }
+
+        if isLetter {
+            // If overlay had popped up to rescue a stall, hide it immediately once user resumes typing
+            if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownInProficientMode = false
+                onAutoHide?()
+            }
+            // Start/reset stall countdown in case the user pauses again mid-syllable
+            if !appState.isOverlayVisible || wasAutoShownInProficientMode {
+                resetStallTimer()
+            }
+            return
+        }
+
+        if isBackspace {
+            // Only keep stall countdown running if already inside an active composition burst
+            if stallTimer != nil {
+                resetStallTimer()
+            }
+        }
+    }
+
+    // MARK: - Timers
+
     private func resetIdleTimer() {
         cancelIdleTimer()
         let delay = appState.autoHideDelay
@@ -220,6 +321,7 @@ final class TypingFollowController {
                 guard let self else { return }
                 self.idleTimer = nil
                 if self.appState.positionMode == .follow,
+                   self.appState.followStyle == .beginner,
                    !self.isPaused,
                    !self.appState.isAdjustingPosition,
                    !self.appState.isSettingsOpen,
@@ -233,5 +335,33 @@ final class TypingFollowController {
     private func cancelIdleTimer() {
         idleTimer?.invalidate()
         idleTimer = nil
+    }
+
+    private func resetStallTimer() {
+        cancelStallTimer()
+        let delay = appState.proficientPauseDelay
+        stallTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.stallTimer = nil
+                guard self.appState.positionMode == .follow,
+                      self.appState.followStyle == .proficient,
+                      !self.isPaused,
+                      !self.isManuallyHiddenInSession,
+                      !self.appState.isAdjustingPosition,
+                      !self.appState.isSettingsOpen,
+                      self.isInputSourceAllowed?() == true,
+                      !self.appState.isOverlayVisible else {
+                    return
+                }
+                self.wasAutoShownInProficientMode = true
+                self.onAutoShow?()
+            }
+        }
+    }
+
+    private func cancelStallTimer() {
+        stallTimer?.invalidate()
+        stallTimer = nil
     }
 }
