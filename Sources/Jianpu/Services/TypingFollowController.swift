@@ -88,7 +88,7 @@ final class TypingFollowController {
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                guard let self, self.idleTimer != nil else { return }
+                guard let self, self.idleTimer != nil, self.appState.followStyle == .beginner else { return }
                 self.resetIdleTimer()
             }
             .store(in: &cancellables)
@@ -289,7 +289,7 @@ final class TypingFollowController {
         let now = Date()
 
         if isManuallyHiddenInSession {
-            let clearThreshold = max(appState.autoHideDelay, appState.proficientPauseDelay)
+            let clearThreshold = max(4.0, appState.proficientPauseDelay * 2.0)
             if let last = lastKeystrokeDate, now.timeIntervalSince(last) >= clearThreshold {
                 isManuallyHiddenInSession = false
             } else {
@@ -301,8 +301,9 @@ final class TypingFollowController {
         lastKeystrokeDate = now
 
         if isCommit {
-            // User committed candidate or ended composition -> cancel stall timer & hide auto-shown rescue overlay
+            // User committed candidate or ended composition -> cancel timers & hide auto-shown rescue overlay
             cancelStallTimer()
+            cancelIdleTimer()
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
                 wasAutoShownInProficientMode = false
                 onAutoHide?()
@@ -314,6 +315,7 @@ final class TypingFollowController {
             // If overlay had popped up to rescue a stall, hide it immediately once user resumes typing
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
                 wasAutoShownInProficientMode = false
+                cancelIdleTimer()
                 onAutoHide?()
             }
             // Start/reset stall countdown in case the user pauses again mid-syllable
@@ -326,6 +328,7 @@ final class TypingFollowController {
         if isBackspace {
             // Backspace never triggers appearance; in proficient mode it hides an auto-shown rescue overlay
             cancelStallTimer()
+            cancelIdleTimer()
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
                 wasAutoShownInProficientMode = false
                 onAutoHide?()
@@ -376,6 +379,27 @@ final class TypingFollowController {
                 }
                 self.wasAutoShownInProficientMode = true
                 self.onAutoShow?()
+                self.scheduleProficientFallbackHideTimer()
+            }
+        }
+    }
+
+    private func scheduleProficientFallbackHideTimer() {
+        cancelIdleTimer()
+        let fallbackDelay = max(appState.autoHideDelay, 10.0)
+        idleTimer = Timer.scheduledTimer(withTimeInterval: fallbackDelay, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.idleTimer = nil
+                if self.appState.positionMode == .follow,
+                   self.appState.followStyle == .proficient,
+                   self.wasAutoShownInProficientMode,
+                   !self.isPaused,
+                   !self.appState.isAdjustingPosition,
+                   self.appState.isOverlayVisible {
+                    self.wasAutoShownInProficientMode = false
+                    self.onAutoHide?()
+                }
             }
         }
     }
