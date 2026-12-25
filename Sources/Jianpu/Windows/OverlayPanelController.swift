@@ -20,7 +20,7 @@ final class FloatingOverlayPanel: NSPanel {
         hidesOnDeactivate = false
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
         isMovableByWindowBackground = false

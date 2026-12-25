@@ -119,13 +119,12 @@ struct OverlayContentView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    appState.isOverlayInteractive ? theme.accentColor : theme.borderColor,
-                    lineWidth: appState.isOverlayInteractive ? 2 : 1
-                )
-        )
+        .overlay {
+            if appState.isOverlayInteractive {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(theme.accentColor, lineWidth: 2)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
