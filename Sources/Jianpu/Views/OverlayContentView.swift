@@ -20,6 +20,14 @@ private struct TopBarDragArea: NSViewRepresentable {
     final class TopBarDragNSView: NSView {
         var isDragEnabled = false
 
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+            isDragEnabled
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            isDragEnabled ? super.hitTest(point) : nil
+        }
+
         override func mouseDown(with event: NSEvent) {
             guard isDragEnabled else {
                 super.mouseDown(with: event)

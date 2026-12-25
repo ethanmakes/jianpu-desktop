@@ -130,7 +130,6 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
         appState.$isAdjustingPosition
             .combineLatest(appState.$isSettingsOpen)
-            .receive(on: RunLoop.main)
             .sink { [weak self] _, _ in
                 self?.syncInteractivity()
             }
@@ -147,11 +146,13 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
         appState.$isOverlayVisible
             .removeDuplicates()
-            .receive(on: RunLoop.main)
             .sink { [weak self] visible in
                 if visible {
                     self?.showPanel()
                 } else {
+                    if self?.appState.isAdjustingPosition == true {
+                        self?.appState.isAdjustingPosition = false
+                    }
                     self?.hidePanel()
                 }
             }
@@ -176,34 +177,27 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         defer { isUpdatingFrame = false }
 
         let baseSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
-        containerView.hostingView.invalidateIntrinsicContentSize()
-        containerView.hostingView.layoutSubtreeIfNeeded()
-        let fitting = containerView.hostingView.fittingSize
-        let minSize = NSSize(
-            width: max(baseSize.width, ceil(fitting.width)),
-            height: max(baseSize.height, ceil(fitting.height))
-        )
 
         if appState.currentScheme.isWubi {
-            let origin = appState.savedOrigin.map { clampOrigin($0, size: minSize) }
-                ?? defaultOrigin(for: minSize)
-            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+            let origin = appState.savedOrigin.map { clampOrigin($0, size: baseSize) }
+                ?? defaultOrigin(for: baseSize)
+            panel.setFrame(NSRect(origin: origin, size: baseSize), display: true)
             return
         }
 
         if let saved = appState.savedFrame(for: appState.displayMode) {
             let size = NSSize(
-                width: max(minSize.width, saved.size.width),
-                height: max(minSize.height, saved.size.height)
+                width: max(baseSize.width, saved.size.width),
+                height: max(baseSize.height, saved.size.height)
             )
             let origin = clampOrigin(saved.origin, size: size)
             panel.setFrame(NSRect(origin: origin, size: size), display: true)
         } else if appState.displayMode == .index, let legacyOrigin = appState.savedOrigin {
-            let origin = clampOrigin(legacyOrigin, size: minSize)
-            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+            let origin = clampOrigin(legacyOrigin, size: baseSize)
+            panel.setFrame(NSRect(origin: origin, size: baseSize), display: true)
         } else {
-            let origin = defaultOrigin(for: minSize)
-            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+            let origin = defaultOrigin(for: baseSize)
+            panel.setFrame(NSRect(origin: origin, size: baseSize), display: true)
         }
     }
 

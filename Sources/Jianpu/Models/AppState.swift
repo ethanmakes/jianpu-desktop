@@ -137,7 +137,7 @@ final class AppState: ObservableObject {
     @Published var launchAtLoginError: String?
 
     var isOverlayInteractive: Bool {
-        isAdjustingPosition || isSettingsOpen
+        isAdjustingPosition
     }
 
     var currentScheme: AnyScheme {

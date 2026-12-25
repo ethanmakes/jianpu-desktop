@@ -43,6 +43,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
 
         appState.isSettingsOpen = true
+        appState.isAdjustingPosition = true
         onWillOpen?()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -51,6 +52,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         onRecordingStateChanged(false)
         appState.isSettingsOpen = false
+        appState.isAdjustingPosition = false
         onDidClose?()
     }
 }
