@@ -100,10 +100,11 @@ enum FollowPositionLocator {
         let systemWide = AXUIElementCreateSystemWide()
         var focusedObj: CFTypeRef?
         guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedObj) == .success,
-              let focusedObj else {
+              let focusedObj,
+              CFGetTypeID(focusedObj) == AXUIElementGetTypeID() else {
             return nil
         }
-        let element = focusedObj as! AXUIElement
+        let element = unsafeBitCast(focusedObj, to: AXUIElement.self)
 
         // 1a. Exact caret / selected range bounds (works in native apps, Xcode, Safari, Notes, many editors)
         if let caretRect = caretBoundsForElement(element),
@@ -197,8 +198,9 @@ enum FollowPositionLocator {
             let appElement = AXUIElementCreateApplication(pid)
             var winObj: CFTypeRef?
             if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &winObj) == .success,
-               let winObj {
-                let winElement = winObj as! AXUIElement
+               let winObj,
+               CFGetTypeID(winObj) == AXUIElementGetTypeID() {
+                let winElement = unsafeBitCast(winObj, to: AXUIElement.self)
                 if let rect = elementFrame(winElement), rect.width > 120, rect.height > 80 {
                     return rect
                 }

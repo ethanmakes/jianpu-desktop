@@ -88,7 +88,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private let panel: FloatingOverlayPanel
     private let containerView: OverlayContainerView
     private var cancellables = Set<AnyCancellable>()
-    private var isAnimatingOut = false
+    private var animationGeneration: UInt64 = 0
     private var isUpdatingFrame = false
     private var lastLocatedScreenFrame: CGRect?
 
@@ -239,7 +239,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func showPanel() {
-        isAnimatingOut = false
+        animationGeneration &+= 1
         if appState.positionMode == .follow && !appState.isAdjustingPosition {
             applyFollowPositionFrame()
         } else {
@@ -299,17 +299,21 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func hidePanel() {
         guard panel.isVisible else { return }
-        isAnimatingOut = true
+        animationGeneration &+= 1
+        let generation = animationGeneration
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.12
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             Task { @MainActor in
-                guard let self, self.isAnimatingOut, !self.appState.isOverlayVisible else { return }
+                guard let self,
+                      self.animationGeneration == generation,
+                      !self.appState.isOverlayVisible else {
+                    return
+                }
                 self.panel.orderOut(nil)
                 self.panel.alphaValue = 1.0
-                self.isAnimatingOut = false
             }
         })
     }

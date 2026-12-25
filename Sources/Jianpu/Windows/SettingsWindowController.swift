@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import JianpuCore
 import SwiftUI
 
 @MainActor
@@ -8,6 +10,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let onOpenAccessibilitySettings: () -> Void
     private let onRecheckAccessibility: () -> Void
     private var window: NSWindow?
+    private var didOpenTemporaryPreview = false
+    private var cancellables = Set<AnyCancellable>()
 
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
@@ -23,6 +27,23 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.onOpenAccessibilitySettings = onOpenAccessibilitySettings
         self.onRecheckAccessibility = onRecheckAccessibility
         super.init()
+
+        appState.$positionMode
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] mode in
+                guard let self, self.appState.isSettingsOpen else { return }
+                if mode == .follow, self.didOpenTemporaryPreview {
+                    self.didOpenTemporaryPreview = false
+                    self.appState.isOverlayVisible = false
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    func noteUserDidManuallyToggleOverlay() {
+        didOpenTemporaryPreview = false
     }
 
     func show() {
@@ -50,8 +71,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             self.window = win
         }
 
+        let wasAlreadyOpen = appState.isSettingsOpen
         appState.isSettingsOpen = true
         if appState.positionMode == .fixed {
+            if !wasAlreadyOpen && !appState.isOverlayVisible {
+                didOpenTemporaryPreview = true
+                appState.isOverlayVisible = true
+            }
             appState.isAdjustingPosition = true
         }
         onWillOpen?()
@@ -63,6 +89,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         appState.activeRecordingSlot = nil
         appState.isSettingsOpen = false
         appState.isAdjustingPosition = false
+        if didOpenTemporaryPreview {
+            didOpenTemporaryPreview = false
+            if appState.positionMode == .fixed && appState.isOverlayVisible {
+                appState.isOverlayVisible = false
+            }
+        }
         onDidClose?()
     }
 }

@@ -61,8 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             typingFollowController?.setSearchOpen(isSearchOpen)
         }
 
-        let manualToggleHandler: () -> Void = { [weak state, weak inputSourceManager, weak typingFollowController] in
+        let manualToggleHandler: () -> Void = { [weak state, weak inputSourceManager, weak typingFollowController, weak settingsController] in
             guard let state else { return }
+            settingsController?.noteUserDidManuallyToggleOverlay()
             let willBecomeVisible = !state.isOverlayVisible
             typingFollowController?.handleManualToggle(willBecomeVisible: willBecomeVisible)
             inputSourceManager?.userDidManuallyToggleOverlay()
