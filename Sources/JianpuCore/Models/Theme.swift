@@ -51,7 +51,12 @@ public struct ThemePalette: Sendable, Equatable {
     public var accentHoverColor: Color { isGlass ? Color(nsColor: .systemBlue) : Color(hex: accentHoverHex) }
 
     public var secondaryTextColor: Color {
-        isGlass ? Color(nsColor: .secondaryLabelColor) : Color(hex: textHex).opacity(0.68)
+        if isGlass {
+            return Color(nsColor: .secondaryLabelColor)
+        }
+        return tone == .dark
+            ? Color(hex: textHex).opacity(0.84)
+            : Color(hex: textHex).opacity(0.72)
     }
 
     public var borderColor: Color {

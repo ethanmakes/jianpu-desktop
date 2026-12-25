@@ -36,6 +36,39 @@ private struct TopBarDragArea: NSViewRepresentable {
     }
 }
 
+/// Ensures text remains crisp and readable at very low background opacity (down to 10%)
+/// even when a dark theme floats over a pure white background (or a light theme over dark).
+private struct LegibleTextModifier: ViewModifier {
+    let theme: ThemePalette
+    let bgOpacity: Double
+    let systemIsDark: Bool
+
+    private var isDarkAppearance: Bool {
+        theme.isGlass ? systemIsDark : (theme.tone == .dark)
+    }
+
+    func body(content: Content) -> some View {
+        if isDarkAppearance {
+            let strength = min(1.0, max(0.0, (0.85 - bgOpacity) / 0.55))
+            content
+                .shadow(color: Color.black.opacity(0.95 * strength), radius: 0.9, x: 0, y: 0)
+                .shadow(color: Color.black.opacity(0.90 * strength), radius: 1.8, x: 0, y: 0.5)
+                .shadow(color: Color.black.opacity(0.78 * strength), radius: 3.0, x: 0, y: 1.0)
+        } else {
+            let strength = min(1.0, max(0.0, (0.70 - bgOpacity) / 0.45))
+            content
+                .shadow(color: Color.white.opacity(0.90 * strength), radius: 1.0, x: 0, y: 0)
+                .shadow(color: Color.white.opacity(0.75 * strength), radius: 2.0, x: 0, y: 0.5)
+        }
+    }
+}
+
+private extension View {
+    func legibleText(theme: ThemePalette, bgOpacity: Double, systemIsDark: Bool) -> some View {
+        modifier(LegibleTextModifier(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark))
+    }
+}
+
 struct OverlayContentView: View {
     @ObservedObject var appState: AppState
 
@@ -57,6 +90,7 @@ struct OverlayContentView: View {
                         sortMode: appState.sortMode,
                         theme: theme,
                         bgOpacity: appState.opacity,
+                        systemIsDark: appState.systemIsDark,
                         isInteractive: appState.isOverlayInteractive,
                         engine: appState.engine
                     )
@@ -65,6 +99,7 @@ struct OverlayContentView: View {
                         scheme: wubi,
                         theme: theme,
                         bgOpacity: appState.opacity,
+                        systemIsDark: appState.systemIsDark,
                         isInteractive: appState.isOverlayInteractive
                     )
                 }
@@ -88,8 +123,15 @@ private struct ShuangpinIndexView: View {
     let sortMode: SortMode
     let theme: ThemePalette
     let bgOpacity: Double
+    let systemIsDark: Bool
     let isInteractive: Bool
     let engine: ShuangpinEngine
+
+    private var lowOpacityDarkBadgeOpacity: Double {
+        let isDark = theme.isGlass ? systemIsDark : (theme.tone == .dark)
+        guard isDark else { return 0 }
+        return 0.48 * min(1.0, max(0.0, (0.80 - bgOpacity) / 0.55))
+    }
 
     var body: some View {
         let specials = engine.specialInitials(for: scheme)
@@ -123,6 +165,11 @@ private struct ShuangpinIndexView: View {
                             Text(item.displayKey)
                                 .font(.system(size: 13, weight: .bold, design: .monospaced))
                                 .foregroundStyle(theme.accentColor)
+                                .padding(.horizontal, lowOpacityDarkBadgeOpacity > 0 ? 4 : 0)
+                                .background(
+                                    Color.black.opacity(lowOpacityDarkBadgeOpacity),
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                )
                         }
                     }
                 }
@@ -138,6 +185,7 @@ private struct ShuangpinIndexView: View {
                         .background(theme.accentColor.opacity(0.14), in: Capsule())
                 }
             }
+            .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(isInteractive ? theme.accentColor.opacity(0.12) : cardFill)
@@ -157,6 +205,9 @@ private struct ShuangpinIndexView: View {
                                 IndexGroupCard(
                                     group: group,
                                     theme: theme,
+                                    bgOpacity: bgOpacity,
+                                    systemIsDark: systemIsDark,
+                                    badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
                                     cardFill: cardFill
                                 )
                             }
@@ -179,6 +230,9 @@ private struct ShuangpinIndexView: View {
 private struct IndexGroupCard: View {
     let group: IndexGroup
     let theme: ThemePalette
+    let bgOpacity: Double
+    let systemIsDark: Bool
+    let badgeBackingOpacity: Double
     let cardFill: Color
 
     var body: some View {
@@ -212,16 +266,21 @@ private struct IndexGroupCard: View {
 
                     Text("→")
                         .font(.system(size: 10))
-                        .foregroundStyle(theme.secondaryTextColor.opacity(0.7))
+                        .foregroundStyle(theme.secondaryTextColor.opacity(0.75))
 
                     Text(row.displayKey)
                         .font(.system(size: 13.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(theme.accentColor)
-                        .frame(minWidth: 16, alignment: .trailing)
+                        .frame(minWidth: 18, alignment: .center)
+                        .background(
+                            Color.black.opacity(badgeBackingOpacity),
+                            in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        )
                 }
                 .frame(height: 18)
             }
         }
+        .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .background(cardFill)
@@ -237,6 +296,7 @@ private struct WubiChartView: View {
     let scheme: WubiScheme
     let theme: ThemePalette
     let bgOpacity: Double
+    let systemIsDark: Bool
     let isInteractive: Bool
 
     var body: some View {
@@ -261,6 +321,7 @@ private struct WubiChartView: View {
                         .background(theme.accentColor.opacity(0.14), in: Capsule())
                 }
             }
+            .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(isInteractive ? theme.accentColor.opacity(0.12) : cardFill)
@@ -292,6 +353,8 @@ private struct WubiChartView: View {
                                     keyChar: keyChar.uppercased(),
                                     info: info,
                                     theme: theme,
+                                    bgOpacity: bgOpacity,
+                                    systemIsDark: systemIsDark,
                                     cardFill: cardFill
                                 )
                             }
@@ -314,6 +377,8 @@ private struct WubiKeyCell: View {
     let keyChar: String
     let info: WubiKeyInfo
     let theme: ThemePalette
+    let bgOpacity: Double
+    let systemIsDark: Bool
     let cardFill: Color
 
     var body: some View {
@@ -338,6 +403,7 @@ private struct WubiKeyCell: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
