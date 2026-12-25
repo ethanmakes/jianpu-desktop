@@ -260,11 +260,17 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle("随输入法自动显隐（切英文 ABC 自动隐藏，切回中文恢复）", isOn: $appState.followInputSource)
 
-                if appState.followInputSource {
+                if appState.followInputSource || appState.positionMode == .follow {
                     Divider()
 
+                    if !appState.followInputSource && appState.positionMode == .follow {
+                        Text("该开关关闭时，跟随模式仅排除纯英文 ABC / US；开启开关后按下方勾选精确过滤触发输入源。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
                     HStack {
-                        Text("在以下输入源下显示悬浮窗：")
+                        Text(appState.positionMode == .follow ? "触发跟随显示的输入源：" : "在以下输入源下显示悬浮窗：")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -307,6 +313,7 @@ struct SettingsView: View {
                                         }
                                     }
                                 }
+                                .disabled(!appState.followInputSource)
                             }
                         }
                     }

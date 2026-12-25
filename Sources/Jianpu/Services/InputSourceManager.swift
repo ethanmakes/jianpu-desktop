@@ -25,7 +25,6 @@ final class InputSourceManager: ObservableObject {
     init(appState: AppState) {
         self.appState = appState
         refreshAvailableSources()
-        seedDefaultEnabledSourcesIfNeeded()
         currentSourceID = Self.currentInputSourceID() ?? ""
         startObserving()
 
@@ -36,9 +35,8 @@ final class InputSourceManager: ObservableObject {
                 guard let self else { return }
                 if !enabled {
                     self.wasHiddenByInputSource = false
-                } else {
-                    self.evaluateCurrentInputSource()
                 }
+                self.evaluateCurrentInputSource()
             }
             .store(in: &cancellables)
     }
@@ -105,14 +103,34 @@ final class InputSourceManager: ObservableObject {
         }
 
         availableSources = items
+        syncKnownAndDefaultSources()
     }
 
-    private func seedDefaultEnabledSourcesIfNeeded() {
-        guard !appState.hasConfiguredInputSources else { return }
-        let chineseIDs = availableSources.filter { $0.isChineseLike }.map(\.id)
-        if !chineseIDs.isEmpty {
-            appState.enabledInputSourceIDs = Set(chineseIDs)
+    /// Auto-enables Chinese-like input sources on first run AND whenever newly installed input sources appear.
+    private func syncKnownAndDefaultSources() {
+        guard !availableSources.isEmpty else { return }
+        let allIDs = Set(availableSources.map(\.id))
+
+        if !appState.hasConfiguredInputSources {
+            let chineseIDs = availableSources.filter(\.isChineseLike).map(\.id)
+            if !chineseIDs.isEmpty {
+                appState.enabledInputSourceIDs = Set(chineseIDs)
+            }
+            appState.knownInputSourceIDs = allIDs
+            return
         }
+
+        let known = appState.knownInputSourceIDs
+        let newlyDiscovered = availableSources.filter { !known.contains($0.id) }
+        guard !newlyDiscovered.isEmpty else { return }
+
+        let newChineseIDs = newlyDiscovered.filter(\.isChineseLike).map(\.id)
+        if !newChineseIDs.isEmpty {
+            var updated = appState.enabledInputSourceIDs
+            updated.formUnion(newChineseIDs)
+            appState.enabledInputSourceIDs = updated
+        }
+        appState.knownInputSourceIDs = known.union(allIDs)
     }
 
     private func startObserving() {
@@ -143,6 +161,9 @@ final class InputSourceManager: ObservableObject {
 
     func isCurrentInputSourceAllowed() -> Bool {
         let current = Self.currentInputSourceID() ?? currentSourceID
+        if !appState.followInputSource {
+            return !Self.isPureEnglishABCOrUS(current)
+        }
         return isInputSourceAllowed(current)
     }
 
@@ -152,8 +173,10 @@ final class InputSourceManager: ObservableObject {
 
         guard !isSuppressedForSearch else { return }
 
-        let allowed = isInputSourceAllowed(newID)
-        onInputSourceChanged?(allowed)
+        let allowedForFollow = appState.followInputSource
+            ? isInputSourceAllowed(newID)
+            : !Self.isPureEnglishABCOrUS(newID)
+        onInputSourceChanged?(allowedForFollow)
 
         // In follow mode, TypingFollowController owns auto-hide on ABC and re-showing only on next typing
         if appState.positionMode == .follow {
@@ -163,6 +186,7 @@ final class InputSourceManager: ObservableObject {
 
         guard appState.followInputSource else { return }
 
+        let allowed = isInputSourceAllowed(newID)
         if !allowed {
             if appState.isOverlayVisible {
                 wasHiddenByInputSource = true
@@ -174,6 +198,15 @@ final class InputSourceManager: ObservableObject {
                 appState.isOverlayVisible = true
             }
         }
+    }
+
+    private static func isPureEnglishABCOrUS(_ id: String) -> Bool {
+        let lower = id.lowercased()
+        return lower == "com.apple.keylayout.abc"
+            || lower == "com.apple.keylayout.us"
+            || lower == "com.apple.keylayout.usinternational-pc"
+            || lower.hasPrefix("com.apple.keylayout.abc-")
+            || lower.hasPrefix("com.apple.keylayout.us-")
     }
 
     private func isInputSourceAllowed(_ id: String) -> Bool {

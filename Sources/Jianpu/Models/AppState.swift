@@ -23,6 +23,7 @@ final class AppState: ObservableObject {
         static let keyboardFrame = "jianpu.keyboardFrame"
         static let followInputSource = "jianpu.followInputSource"
         static let enabledInputSourceIDs = "jianpu.enabledInputSourceIDs"
+        static let knownInputSourceIDs = "jianpu.knownInputSourceIDs"
         static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
         static let positionMode = "jianpu.positionMode"
         static let followStyle = "jianpu.followStyle"
@@ -174,6 +175,12 @@ final class AppState: ObservableObject {
         }
     }
 
+    var knownInputSourceIDs: Set<String> {
+        didSet {
+            defaults.set(Array(knownInputSourceIDs).sorted(), forKey: Keys.knownInputSourceIDs)
+        }
+    }
+
     var hasConfiguredInputSources: Bool {
         defaults.bool(forKey: Keys.hasConfiguredInputSources)
     }
@@ -320,6 +327,12 @@ final class AppState: ObservableObject {
             self.enabledInputSourceIDs = Set(savedIDs)
         } else {
             self.enabledInputSourceIDs = []
+        }
+
+        if let savedKnown = defaults.stringArray(forKey: Keys.knownInputSourceIDs) {
+            self.knownInputSourceIDs = Set(savedKnown)
+        } else {
+            self.knownInputSourceIDs = []
         }
 
         self.systemIsDark = Self.detectSystemDark()
