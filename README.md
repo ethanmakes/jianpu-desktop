@@ -2,7 +2,9 @@
 
 《键谱》网站（[ethanmakes/jianpu](https://github.com/ethanmakes/jianpu)）的 macOS 原生桌面版：一张贴在屏幕上的半透明双拼 / 五笔 86 小抄。
 
-练双拼时按快捷键唤出韵母索引，瞄一眼，再按隐藏——不抢焦点、不打断打字、不占桌面空间。纯原生 Swift + AppKit + SwiftUI 编写，不联网、免辅助功能权限、`.app` 体积不到 1MB。
+练双拼时按快捷键唤出韵母索引，瞄一眼，再按隐藏——不抢焦点、不打断打字、不占桌面空间。纯原生 Swift + AppKit + SwiftUI 编写，不联网、固定模式免辅助功能权限、`.app` 体积约 1.1MB。
+
+![键谱效果演示](assets/demo.gif)
 
 ## 安装与构建
 
