@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var appState: AppState
+    var onRecordingStateChanged: (Bool) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -15,7 +16,7 @@ struct SettingsView: View {
             }
             .padding(20)
         }
-        .frame(width: 480, height: 560)
+        .frame(width: 480, height: 580)
     }
 
     private var schemeSection: some View {
@@ -90,25 +91,39 @@ struct SettingsView: View {
     private var hotkeySection: some View {
         SettingsGroupBox(title: "全局快捷键") {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("启用全局快捷键", isOn: $appState.hotkeysEnabled)
+                Toggle("启用全局快捷键（停用后快捷键不触发）", isOn: $appState.hotkeysEnabled)
 
-                HStack {
+                HStack(alignment: .top) {
                     Text("显隐悬浮窗")
                         .frame(width: 90, alignment: .leading)
-                    Text(appState.mainHotKey?.displayString ?? "未设置")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(appState.mainHotKey == nil ? .secondary : .primary)
-                    Spacer()
+                        .padding(.top, 5)
+                    HotKeyRecorderView(
+                        shortcut: $appState.mainHotKey,
+                        placeholder: "点击录制主快捷键",
+                        conflictingShortcut: appState.searchHotKey,
+                        allowClear: true,
+                        onRecordingStateChanged: onRecordingStateChanged
+                    )
+                    Spacer(minLength: 0)
                 }
 
-                HStack {
+                HStack(alignment: .top) {
                     Text("搜索拼音")
                         .frame(width: 90, alignment: .leading)
-                    Text(appState.searchHotKey?.displayString ?? "未设置（选填）")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(appState.searchHotKey == nil ? .secondary : .primary)
-                    Spacer()
+                        .padding(.top, 5)
+                    HotKeyRecorderView(
+                        shortcut: $appState.searchHotKey,
+                        placeholder: "选填，点击录制",
+                        conflictingShortcut: appState.mainHotKey,
+                        allowClear: true,
+                        onRecordingStateChanged: onRecordingStateChanged
+                    )
+                    Spacer(minLength: 0)
                 }
+
+                Text("使用系统原生热键接口，无需辅助功能权限。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }

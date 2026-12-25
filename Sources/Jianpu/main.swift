@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayController: OverlayPanelController!
     private var statusBarController: StatusBarController!
     private var settingsController: SettingsWindowController!
+    private var hotKeyManager: HotKeyManager!
+    private var onboardingController: OnboardingWindowController!
     private var appearanceObservation: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -14,7 +16,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.appState = state
         self.overlayController = OverlayPanelController(appState: state)
         self.statusBarController = StatusBarController(appState: state)
-        self.settingsController = SettingsWindowController(appState: state)
+        self.hotKeyManager = HotKeyManager(appState: state)
+
+        let suspendHandler: (Bool) -> Void = { [weak hotKeyManager] suspended in
+            hotKeyManager?.setSuspendedForRecording(suspended)
+        }
+
+        self.settingsController = SettingsWindowController(
+            appState: state,
+            onRecordingStateChanged: suspendHandler
+        )
+        self.onboardingController = OnboardingWindowController(
+            appState: state,
+            onRecordingStateChanged: suspendHandler
+        )
+
+        hotKeyManager.onMainHotKey = { [weak state] in
+            state?.isOverlayVisible.toggle()
+        }
+        hotKeyManager.onSearchHotKey = { [weak self] in
+            self?.settingsController.show()
+        }
 
         statusBarController.onToggleOverlay = { [weak state] in
             state?.isOverlayVisible.toggle()
@@ -30,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 state?.refreshSystemAppearance()
             }
+        }
+
+        if !state.hasCompletedOnboarding && state.mainHotKey == nil {
+            onboardingController.show()
         }
     }
 }
