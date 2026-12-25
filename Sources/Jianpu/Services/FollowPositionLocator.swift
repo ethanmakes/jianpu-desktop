@@ -21,8 +21,12 @@ enum FollowPositionLocator {
         AXIsProcessTrusted()
     }
 
-    /// Opens macOS System Settings -> Privacy & Security -> Accessibility.
+    /// Triggered ONLY when user explicitly clicks "打开辅助功能设置":
+    /// Calls AXIsProcessTrustedWithOptions(prompt: true) once so macOS registers Jianpu in the Accessibility list,
+    /// while routine launches and mode checks remain completely silent via AXIsProcessTrusted().
     static func openAccessibilitySettings() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
