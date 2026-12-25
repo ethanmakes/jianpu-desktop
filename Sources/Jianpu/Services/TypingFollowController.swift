@@ -306,9 +306,11 @@ final class TypingFollowController {
         }
 
         if isBackspace {
-            // Only keep stall countdown running if already inside an active composition burst
-            if stallTimer != nil {
-                resetStallTimer()
+            // Backspace never triggers appearance; in proficient mode it hides an auto-shown rescue overlay
+            cancelStallTimer()
+            if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownInProficientMode = false
+                onAutoHide?()
             }
         }
     }
