@@ -14,10 +14,10 @@ cd jianpu-desktop
 ./build.sh
 ```
 
-`build.sh` 会执行 `swift build -c release`，组装 `Jianpu.app`（含 `LSUIElement = true` 与打包好的 8 套方案数据），`strip` 精简二进制并进行 ad-hoc 签名。构建完成后可直接运行或拖入 `/Applications`：
+`build.sh` 会执行 `swift build -c release`，组装 `键谱.app`（含 `LSUIElement = true` 与打包好的 8 套方案数据），`strip` 精简二进制并进行 ad-hoc 签名。构建完成后可直接运行或拖入 `/Applications`：
 
 ```bash
-open Jianpu.app
+open 键谱.app
 ```
 
 运行测试（核对 7 套双拼 422 个音节编码/反查、五笔 25 键字根与 6 套皮肤色值）：

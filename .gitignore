@@ -2,6 +2,7 @@
 .build/
 .swiftpm/
 Jianpu.app/
+键谱.app/
 *.xcodeproj
 *.xcworkspace
 
