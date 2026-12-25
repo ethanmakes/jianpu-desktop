@@ -146,12 +146,6 @@ private struct ShuangpinIndexView: View {
     let isInteractive: Bool
     let engine: ShuangpinEngine
 
-    private var lowOpacityDarkBadgeOpacity: Double {
-        let isDark = theme.isGlass ? systemIsDark : (theme.tone == .dark)
-        guard isDark else { return 0 }
-        return 0.48 * min(1.0, max(0.0, (0.80 - bgOpacity) / 0.55))
-    }
-
     var body: some View {
         let specials = engine.specialInitials(for: scheme)
         let groups = engine.indexGroups(for: scheme, sortMode: sortMode)
@@ -184,11 +178,6 @@ private struct ShuangpinIndexView: View {
                             Text(item.displayKey)
                                 .font(.system(size: 13, weight: .bold, design: .monospaced))
                                 .foregroundStyle(theme.accentColor)
-                                .padding(.horizontal, lowOpacityDarkBadgeOpacity > 0 ? 4 : 0)
-                                .background(
-                                    Color.black.opacity(lowOpacityDarkBadgeOpacity),
-                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                )
                         }
                     }
                 }
@@ -226,7 +215,6 @@ private struct ShuangpinIndexView: View {
                                     theme: theme,
                                     bgOpacity: bgOpacity,
                                     systemIsDark: systemIsDark,
-                                    badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
                                     cardFill: cardFill
                                 )
                             }
@@ -251,7 +239,6 @@ private struct IndexGroupCard: View {
     let theme: ThemePalette
     let bgOpacity: Double
     let systemIsDark: Bool
-    let badgeBackingOpacity: Double
     let cardFill: Color
 
     var body: some View {
@@ -290,11 +277,7 @@ private struct IndexGroupCard: View {
                     Text(row.displayKey)
                         .font(.system(size: 13.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(theme.accentColor)
-                        .frame(minWidth: 18, alignment: .center)
-                        .background(
-                            Color.black.opacity(badgeBackingOpacity),
-                            in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        )
+                        .frame(minWidth: 16, alignment: .trailing)
                 }
                 .frame(height: 18)
             }
@@ -318,12 +301,6 @@ private struct ShuangpinKeyboardView: View {
     let systemIsDark: Bool
     let isInteractive: Bool
     let engine: ShuangpinEngine
-
-    private var lowOpacityDarkBadgeOpacity: Double {
-        let isDark = theme.isGlass ? systemIsDark : (theme.tone == .dark)
-        guard isDark else { return 0 }
-        return 0.48 * min(1.0, max(0.0, (0.80 - bgOpacity) / 0.55))
-    }
 
     var body: some View {
         let specials = engine.specialInitials(for: scheme)
@@ -357,11 +334,6 @@ private struct ShuangpinKeyboardView: View {
                             Text(item.displayKey)
                                 .font(.system(size: 12.5, weight: .bold, design: .monospaced))
                                 .foregroundStyle(theme.accentColor)
-                                .padding(.horizontal, lowOpacityDarkBadgeOpacity > 0 ? 4 : 0)
-                                .background(
-                                    Color.black.opacity(lowOpacityDarkBadgeOpacity),
-                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                )
                         }
                     }
                 }
@@ -400,7 +372,6 @@ private struct ShuangpinKeyboardView: View {
                             theme: theme,
                             bgOpacity: bgOpacity,
                             systemIsDark: systemIsDark,
-                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
                             cardFill: cardFill
                         )
                     }
@@ -416,7 +387,6 @@ private struct ShuangpinKeyboardView: View {
                             theme: theme,
                             bgOpacity: bgOpacity,
                             systemIsDark: systemIsDark,
-                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
                             cardFill: cardFill
                         )
                     }
@@ -433,7 +403,6 @@ private struct ShuangpinKeyboardView: View {
                             theme: theme,
                             bgOpacity: bgOpacity,
                             systemIsDark: systemIsDark,
-                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
                             cardFill: cardFill
                         )
                     }
@@ -459,7 +428,6 @@ private struct ShuangpinKeycapView: View {
     let theme: ThemePalette
     let bgOpacity: Double
     let systemIsDark: Bool
-    let badgeBackingOpacity: Double
     let cardFill: Color
 
     private var displayLetter: String {
@@ -486,9 +454,7 @@ private struct ShuangpinKeycapView: View {
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
                         .background(
-                            badgeBackingOpacity > 0
-                                ? Color.black.opacity(badgeBackingOpacity)
-                                : theme.accentColor.opacity(0.16),
+                            theme.accentColor.opacity(0.16),
                             in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                         )
                 }
