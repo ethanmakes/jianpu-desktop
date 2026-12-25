@@ -1,0 +1,14 @@
+# Build artifacts
+.build/
+.swiftpm/
+Jianpu.app/
+*.xcodeproj
+*.xcworkspace
+
+# macOS
+.DS_Store
+
+# Work order & acceptance notes (excluded per repository rules)
+键谱桌面悬浮窗工单.md
+*工单*.md
+*验收*.md
