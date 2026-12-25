@@ -45,6 +45,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager.onSearchHotKey = { [weak searchController] in
             searchController?.toggle()
         }
+        hotKeyManager.onAdjustPositionHotKey = { [weak state] in
+            guard let state else { return }
+            state.isAdjustingPosition.toggle()
+            if state.isAdjustingPosition && !state.isOverlayVisible {
+                state.isOverlayVisible = true
+            }
+        }
 
         statusBarController.onToggleOverlay = { [weak inputSourceManager] in
             inputSourceManager?.userDidManuallyToggleOverlay()

@@ -81,6 +81,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             searchItem.title = "搜索拼音…"
         }
 
+        if let shortcut = appState.adjustPositionHotKey {
+            adjustPositionItem.title = "调整位置  \(shortcut.displayString)"
+        } else {
+            adjustPositionItem.title = "调整位置"
+        }
         adjustPositionItem.state = appState.isAdjustingPosition ? .on : .off
         schemeInfoItem.title = "当前方案：\(appState.currentScheme.name)"
     }

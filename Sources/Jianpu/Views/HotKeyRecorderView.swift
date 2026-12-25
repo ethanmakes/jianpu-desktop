@@ -5,7 +5,7 @@ import SwiftUI
 struct HotKeyRecorderView: View {
     @Binding var shortcut: HotKeyShortcut?
     var placeholder: String = "点击录制快捷键"
-    var conflictingShortcut: HotKeyShortcut? = nil
+    var conflictingShortcuts: [HotKeyShortcut] = []
     var allowClear: Bool = true
     var onRecordingStateChanged: ((Bool) -> Void)? = nil
 
@@ -103,8 +103,8 @@ struct HotKeyRecorderView: View {
             }
 
             let candidate = HotKeyShortcut(keyCode: UInt32(event.keyCode), modifiers: carbonMods)
-            if let conflict = conflictingShortcut, conflict == candidate {
-                errorHint = "与另一快捷键重复，请换一个组合"
+            if conflictingShortcuts.contains(candidate) {
+                errorHint = "与已有快捷键重复，请换一个组合"
                 return nil
             }
 

@@ -13,6 +13,7 @@ final class AppState: ObservableObject {
         static let hotkeysEnabled = "jianpu.hotkeysEnabled"
         static let mainHotKey = "jianpu.mainHotKey"
         static let searchHotKey = "jianpu.searchHotKey"
+        static let adjustPositionHotKey = "jianpu.adjustPositionHotKey"
         static let hasCompletedOnboarding = "jianpu.hasCompletedOnboarding"
         static let hasSavedOrigin = "jianpu.hasSavedOrigin"
         static let originX = "jianpu.originX"
@@ -59,6 +60,10 @@ final class AppState: ObservableObject {
 
     @Published var searchHotKey: HotKeyShortcut? {
         didSet { saveHotKey(searchHotKey, forKey: Keys.searchHotKey) }
+    }
+
+    @Published var adjustPositionHotKey: HotKeyShortcut? {
+        didSet { saveHotKey(adjustPositionHotKey, forKey: Keys.adjustPositionHotKey) }
     }
 
     @Published var hasCompletedOnboarding: Bool {
@@ -168,6 +173,7 @@ final class AppState: ObservableObject {
 
         self.mainHotKey = Self.loadHotKey(from: defaults, forKey: Keys.mainHotKey)
         self.searchHotKey = Self.loadHotKey(from: defaults, forKey: Keys.searchHotKey)
+        self.adjustPositionHotKey = Self.loadHotKey(from: defaults, forKey: Keys.adjustPositionHotKey)
         self.hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
 
         if defaults.bool(forKey: Keys.hasSavedOrigin) {

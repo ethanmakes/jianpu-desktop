@@ -8,16 +8,19 @@ final class HotKeyManager {
     private static let signature: OSType = 0x4A4E5055 // 'JNPU'
     private static let mainHotKeyID: UInt32 = 1
     private static let searchHotKeyID: UInt32 = 2
+    private static let adjustPositionHotKeyID: UInt32 = 3
 
     private let appState: AppState
     private var eventHandlerRef: EventHandlerRef?
     private var mainHotKeyRef: EventHotKeyRef?
     private var searchHotKeyRef: EventHotKeyRef?
+    private var adjustPositionHotKeyRef: EventHotKeyRef?
     private var cancellables = Set<AnyCancellable>()
     private var isSuspendedForRecording = false
 
     var onMainHotKey: (() -> Void)?
     var onSearchHotKey: (() -> Void)?
+    var onAdjustPositionHotKey: (() -> Void)?
 
     init(appState: AppState) {
         self.appState = appState
@@ -29,6 +32,7 @@ final class HotKeyManager {
     deinit {
         if let ref = mainHotKeyRef { UnregisterEventHotKey(ref) }
         if let ref = searchHotKeyRef { UnregisterEventHotKey(ref) }
+        if let ref = adjustPositionHotKeyRef { UnregisterEventHotKey(ref) }
         if let handler = eventHandlerRef { RemoveEventHandler(handler) }
     }
 
@@ -40,9 +44,9 @@ final class HotKeyManager {
 
     private func bindState() {
         appState.$hotkeysEnabled
-            .combineLatest(appState.$mainHotKey, appState.$searchHotKey)
+            .combineLatest(appState.$mainHotKey, appState.$searchHotKey, appState.$adjustPositionHotKey)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _, _, _ in
+            .sink { [weak self] _, _, _, _ in
                 self?.reregisterAll()
             }
             .store(in: &cancellables)
@@ -95,6 +99,8 @@ final class HotKeyManager {
             onMainHotKey?()
         case Self.searchHotKeyID:
             onSearchHotKey?()
+        case Self.adjustPositionHotKeyID:
+            onAdjustPositionHotKey?()
         default:
             break
         }
@@ -108,6 +114,10 @@ final class HotKeyManager {
         if let ref = searchHotKeyRef {
             UnregisterEventHotKey(ref)
             searchHotKeyRef = nil
+        }
+        if let ref = adjustPositionHotKeyRef {
+            UnregisterEventHotKey(ref)
+            adjustPositionHotKeyRef = nil
         }
 
         guard appState.hotkeysEnabled, !isSuspendedForRecording else { return }
@@ -133,6 +143,18 @@ final class HotKeyManager {
                 GetApplicationEventTarget(),
                 0,
                 &searchHotKeyRef
+            )
+        }
+
+        if let adjust = appState.adjustPositionHotKey {
+            let hkID = EventHotKeyID(signature: Self.signature, id: Self.adjustPositionHotKeyID)
+            RegisterEventHotKey(
+                adjust.keyCode,
+                adjust.modifiers,
+                hkID,
+                GetApplicationEventTarget(),
+                0,
+                &adjustPositionHotKeyRef
             )
         }
     }

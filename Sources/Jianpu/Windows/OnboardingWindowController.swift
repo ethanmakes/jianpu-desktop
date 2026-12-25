@@ -74,7 +74,7 @@ private struct OnboardingView: View {
                     HotKeyRecorderView(
                         shortcut: $appState.mainHotKey,
                         placeholder: "点击录制主快捷键",
-                        conflictingShortcut: appState.searchHotKey,
+                        conflictingShortcuts: [appState.searchHotKey, appState.adjustPositionHotKey].compactMap { $0 },
                         allowClear: false,
                         onRecordingStateChanged: onRecordingStateChanged
                     )
@@ -92,7 +92,7 @@ private struct OnboardingView: View {
                     HotKeyRecorderView(
                         shortcut: $appState.searchHotKey,
                         placeholder: "选填，点击录制",
-                        conflictingShortcut: appState.mainHotKey,
+                        conflictingShortcuts: [appState.mainHotKey, appState.adjustPositionHotKey].compactMap { $0 },
                         allowClear: true,
                         onRecordingStateChanged: onRecordingStateChanged
                     )

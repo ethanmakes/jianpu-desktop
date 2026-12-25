@@ -101,7 +101,7 @@ struct SettingsView: View {
                     HotKeyRecorderView(
                         shortcut: $appState.mainHotKey,
                         placeholder: "点击录制主快捷键",
-                        conflictingShortcut: appState.searchHotKey,
+                        conflictingShortcuts: [appState.searchHotKey, appState.adjustPositionHotKey].compactMap { $0 },
                         allowClear: true,
                         onRecordingStateChanged: onRecordingStateChanged
                     )
@@ -115,7 +115,21 @@ struct SettingsView: View {
                     HotKeyRecorderView(
                         shortcut: $appState.searchHotKey,
                         placeholder: "选填，点击录制",
-                        conflictingShortcut: appState.mainHotKey,
+                        conflictingShortcuts: [appState.mainHotKey, appState.adjustPositionHotKey].compactMap { $0 },
+                        allowClear: true,
+                        onRecordingStateChanged: onRecordingStateChanged
+                    )
+                    Spacer(minLength: 0)
+                }
+
+                HStack(alignment: .top) {
+                    Text("调整位置")
+                        .frame(width: 90, alignment: .leading)
+                        .padding(.top, 5)
+                    HotKeyRecorderView(
+                        shortcut: $appState.adjustPositionHotKey,
+                        placeholder: "选填，按一下拖动再按穿透",
+                        conflictingShortcuts: [appState.mainHotKey, appState.searchHotKey].compactMap { $0 },
                         allowClear: true,
                         onRecordingStateChanged: onRecordingStateChanged
                     )
