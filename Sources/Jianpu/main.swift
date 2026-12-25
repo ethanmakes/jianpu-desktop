@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayController: OverlayPanelController!
     private var statusBarController: StatusBarController!
     private var inputSourceManager: InputSourceManager!
+    private var searchController: SearchWindowController!
     private var settingsController: SettingsWindowController!
     private var hotKeyManager: HotKeyManager!
     private var onboardingController: OnboardingWindowController!
@@ -18,6 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.overlayController = OverlayPanelController(appState: state)
         self.statusBarController = StatusBarController(appState: state)
         self.inputSourceManager = InputSourceManager(appState: state)
+        self.searchController = SearchWindowController(
+            appState: state,
+            inputSourceManager: inputSourceManager
+        )
         self.hotKeyManager = HotKeyManager(appState: state)
 
         let suspendHandler: (Bool) -> Void = { [weak hotKeyManager] suspended in
@@ -37,15 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager.onMainHotKey = { [weak inputSourceManager] in
             inputSourceManager?.userDidManuallyToggleOverlay()
         }
-        hotKeyManager.onSearchHotKey = { [weak self] in
-            self?.settingsController.show()
+        hotKeyManager.onSearchHotKey = { [weak searchController] in
+            searchController?.toggle()
         }
 
         statusBarController.onToggleOverlay = { [weak inputSourceManager] in
             inputSourceManager?.userDidManuallyToggleOverlay()
         }
-        statusBarController.onOpenSearch = { [weak self] in
-            self?.settingsController.show()
+        statusBarController.onOpenSearch = { [weak searchController] in
+            searchController?.open()
         }
         statusBarController.onOpenSettings = { [weak self] in
             self?.settingsController.show()
