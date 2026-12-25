@@ -157,7 +157,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private func syncInteractivity() {
         let interactive = appState.isOverlayInteractive
         panel.ignoresMouseEvents = !interactive
-        panel.isMovableByWindowBackground = interactive
+        // Keep window-background dragging disabled so only the top title bar drags the window.
+        panel.isMovableByWindowBackground = false
     }
 
     private func applySizeForCurrentScheme(preserveTopLeft: Bool) {

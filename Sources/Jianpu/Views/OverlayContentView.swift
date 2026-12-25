@@ -1,5 +1,40 @@
+import AppKit
 import JianpuCore
 import SwiftUI
+
+/// AppKit view that initiates native window dragging ONLY when the user drags on the top bar.
+private struct TopBarDragArea: NSViewRepresentable {
+    let isEnabled: Bool
+
+    func makeNSView(context: Context) -> TopBarDragNSView {
+        let view = TopBarDragNSView()
+        view.isDragEnabled = isEnabled
+        return view
+    }
+
+    func updateNSView(_ nsView: TopBarDragNSView, context: Context) {
+        nsView.isDragEnabled = isEnabled
+        nsView.window?.invalidateCursorRects(for: nsView)
+    }
+
+    final class TopBarDragNSView: NSView {
+        var isDragEnabled = false
+
+        override func mouseDown(with event: NSEvent) {
+            guard isDragEnabled else {
+                super.mouseDown(with: event)
+                return
+            }
+            window?.performDrag(with: event)
+        }
+
+        override func resetCursorRects() {
+            if isDragEnabled {
+                addCursorRect(bounds, cursor: .openHand)
+            }
+        }
+    }
+}
 
 struct OverlayContentView: View {
     @ObservedObject var appState: AppState
@@ -40,9 +75,7 @@ struct OverlayContentView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(
                     appState.isOverlayInteractive ? theme.accentColor : theme.borderColor,
-                    style: appState.isOverlayInteractive
-                        ? StrokeStyle(lineWidth: 1.5, dash: [5, 3])
-                        : StrokeStyle(lineWidth: 1)
+                    lineWidth: appState.isOverlayInteractive ? 2 : 1
                 )
         )
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -96,7 +129,7 @@ private struct ShuangpinIndexView: View {
                 Spacer(minLength: 4)
 
                 if isInteractive {
-                    Text("可拖动")
+                    Text("拖动此栏移动")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(theme.accentColor)
                         .padding(.horizontal, 6)
@@ -106,11 +139,12 @@ private struct ShuangpinIndexView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(cardFill)
+            .background(isInteractive ? theme.accentColor.opacity(0.12) : cardFill)
+            .overlay(TopBarDragArea(isEnabled: isInteractive))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(theme.borderColor, lineWidth: 0.75)
+                    .strokeBorder(isInteractive ? theme.accentColor.opacity(0.65) : theme.borderColor, lineWidth: isInteractive ? 1 : 0.75)
             )
 
             // Three-column dense finals grid: [a, e] | [i, o] | [u·ü]
@@ -218,7 +252,7 @@ private struct WubiChartView: View {
                     .foregroundStyle(theme.secondaryTextColor)
 
                 if isInteractive {
-                    Text("可拖动")
+                    Text("拖动此栏移动")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(theme.accentColor)
                         .padding(.horizontal, 6)
@@ -228,11 +262,12 @@ private struct WubiChartView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(cardFill)
+            .background(isInteractive ? theme.accentColor.opacity(0.12) : cardFill)
+            .overlay(TopBarDragArea(isEnabled: isInteractive))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(theme.borderColor, lineWidth: 0.75)
+                    .strokeBorder(isInteractive ? theme.accentColor.opacity(0.65) : theme.borderColor, lineWidth: isInteractive ? 1 : 0.75)
             )
 
             // 5 zones × 5 keys grid
