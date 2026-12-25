@@ -1,5 +1,19 @@
 import Foundation
 
+public enum DisplayMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case index
+    case keyboard
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .index: return "速查索引"
+        case .keyboard: return "键盘图"
+        }
+    }
+}
+
 public enum SortMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case dictionary
     case frequency
@@ -91,6 +105,24 @@ public final class ShuangpinEngine: Sendable {
 
     public static let specialInitialOrder = ["zh", "ch", "sh"]
     private static let normalInitials: Set<Character> = Set("bpmfdtnlgkhjqxrzcsyw")
+
+    /// Three-row QWERTY keyboard layout matching website shuangpin.js
+    public static let keyRows: [[String]] = [
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";"],
+        ["z", "x", "c", "v", "b", "n", "m"],
+    ]
+
+    /// Ordering of multiple finals on the same keycap (compound finals first, single vowels last)
+    private static let keyboardFinalOrder: [String] = [
+        "uo", "ue", "üe", "ui", "ing", "uai", "iang", "uang", "ong", "iong", "ia", "ua",
+        "ai", "ei", "ao", "ou", "an", "en", "ang", "eng", "er",
+        "ian", "iao", "iu", "ie", "in", "un", "uan",
+        "a", "o", "e", "i", "u", "ü",
+    ]
+    private static let keyboardFinalRank: [String: Int] = Dictionary(
+        uniqueKeysWithValues: keyboardFinalOrder.enumerated().map { ($0.element, $0.offset) }
+    )
 
     public static let finalGroups: [FinalGroupInfo] = [
         FinalGroupInfo(id: "a", label: "a", title: "a 组"),
@@ -205,6 +237,34 @@ public final class ShuangpinEngine: Sendable {
             guard let key = scheme.specialInitials[initial] else { return nil }
             return SpecialInitialRow(initial: initial, key: key)
         }
+    }
+
+    public func specialInitialByKey(for scheme: ShuangpinScheme) -> [String: String] {
+        var map: [String: String] = [:]
+        for item in specialInitials(for: scheme) {
+            map[item.key] = item.initial
+        }
+        return map
+    }
+
+    public func keyFinals(for scheme: ShuangpinScheme) -> [String: [FinalItem]] {
+        var map: [String: [FinalItem]] = [:]
+        for row in Self.keyRows {
+            for key in row {
+                map[key] = []
+            }
+        }
+        for finalItem in Self.finals {
+            if let key = scheme.finals[finalItem.id], map[key] != nil {
+                map[key, default: []].append(finalItem)
+            }
+        }
+        for key in map.keys {
+            map[key]?.sort {
+                (Self.keyboardFinalRank[$0.id] ?? 99) < (Self.keyboardFinalRank[$1.id] ?? 99)
+            }
+        }
+        return map
     }
 
     public func indexGroups(for scheme: ShuangpinScheme, sortMode: SortMode) -> [IndexGroup] {

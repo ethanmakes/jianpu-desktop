@@ -89,13 +89,15 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private let containerView: OverlayContainerView
     private var cancellables = Set<AnyCancellable>()
     private var isAnimatingOut = false
+    private var isUpdatingFrame = false
 
-    private static let shuangpinSize = NSSize(width: 600, height: 420)
+    private static let shuangpinIndexSize = NSSize(width: 600, height: 420)
+    private static let shuangpinKeyboardSize = NSSize(width: 760, height: 288)
     private static let wubiSize = NSSize(width: 650, height: 424)
 
     init(appState: AppState) {
         self.appState = appState
-        let initialSize = appState.currentScheme.isWubi ? Self.wubiSize : Self.shuangpinSize
+        let initialSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
         self.panel = FloatingOverlayPanel(contentRect: NSRect(origin: .zero, size: initialSize))
         self.containerView = OverlayContainerView(appState: appState)
         super.init()
@@ -103,11 +105,18 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.contentView = containerView
         panel.delegate = self
 
-        applySizeForCurrentScheme(preserveTopLeft: false)
-        restoreOrDefaultPosition()
+        applyFrameForCurrentMode()
         syncBackdrop()
         syncInteractivity()
         bindState()
+    }
+
+    private static func defaultSize(for scheme: AnyScheme, displayMode: DisplayMode) -> NSSize {
+        if scheme.isWubi { return wubiSize }
+        switch displayMode {
+        case .index: return shuangpinIndexSize
+        case .keyboard: return shuangpinKeyboardSize
+        }
     }
 
     private func bindState() {
@@ -128,10 +137,11 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             .store(in: &cancellables)
 
         appState.$schemeID
-            .removeDuplicates()
+            .combineLatest(appState.$displayMode)
+            .dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.applySizeForCurrentScheme(preserveTopLeft: true)
+            .sink { [weak self] _, _ in
+                self?.applyFrameForCurrentMode()
             }
             .store(in: &cancellables)
 
@@ -161,39 +171,48 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = false
     }
 
-    private func applySizeForCurrentScheme(preserveTopLeft: Bool) {
-        let baseSize = appState.currentScheme.isWubi ? Self.wubiSize : Self.shuangpinSize
+    private func applyFrameForCurrentMode() {
+        isUpdatingFrame = true
+        defer { isUpdatingFrame = false }
+
+        let baseSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
         containerView.hostingView.invalidateIntrinsicContentSize()
         containerView.hostingView.layoutSubtreeIfNeeded()
         let fitting = containerView.hostingView.fittingSize
-        let targetSize = NSSize(
+        let minSize = NSSize(
             width: max(baseSize.width, ceil(fitting.width)),
             height: max(baseSize.height, ceil(fitting.height))
         )
-        var frame = panel.frame
-        if preserveTopLeft {
-            let oldTop = frame.maxY
-            frame.size = targetSize
-            frame.origin.y = oldTop - targetSize.height
-        } else {
-            frame.size = targetSize
+
+        if appState.currentScheme.isWubi {
+            let origin = appState.savedOrigin.map { clampOrigin($0, size: minSize) }
+                ?? defaultOrigin(for: minSize)
+            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+            return
         }
-        panel.setFrame(frame, display: true)
+
+        if let saved = appState.savedFrame(for: appState.displayMode) {
+            let size = NSSize(
+                width: max(minSize.width, saved.size.width),
+                height: max(minSize.height, saved.size.height)
+            )
+            let origin = clampOrigin(saved.origin, size: size)
+            panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        } else if appState.displayMode == .index, let legacyOrigin = appState.savedOrigin {
+            let origin = clampOrigin(legacyOrigin, size: minSize)
+            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+        } else {
+            let origin = defaultOrigin(for: minSize)
+            panel.setFrame(NSRect(origin: origin, size: minSize), display: true)
+        }
     }
 
-    private func restoreOrDefaultPosition() {
+    private func defaultOrigin(for size: NSSize) -> NSPoint {
         let screen = NSScreen.main ?? NSScreen.screens.first
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let size = panel.frame.size
-
-        if let saved = appState.savedOrigin {
-            let clamped = clampOrigin(saved, size: size)
-            panel.setFrameOrigin(clamped)
-        } else {
-            let x = visible.midX - size.width / 2
-            let y = visible.minY + (visible.height - size.height) * 0.42
-            panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
-        }
+        let x = visible.midX - size.width / 2
+        let y = visible.minY + (visible.height - size.height) * 0.42
+        return NSPoint(x: round(x), y: round(y))
     }
 
     private func clampOrigin(_ origin: CGPoint, size: NSSize) -> NSPoint {
@@ -215,9 +234,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func showPanel() {
         isAnimatingOut = false
-        if let saved = appState.savedOrigin {
-            panel.setFrameOrigin(clampOrigin(saved, size: panel.frame.size))
-        }
+        applyFrameForCurrentMode()
         syncBackdrop()
         syncInteractivity()
 
@@ -250,7 +267,16 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard panel.isVisible else { return }
-        appState.savedOrigin = panel.frame.origin
+        guard panel.isVisible, !isUpdatingFrame else { return }
+        if appState.currentScheme.isWubi {
+            appState.savedOrigin = panel.frame.origin
+        } else {
+            appState.setSavedFrame(panel.frame, for: appState.displayMode)
+        }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard panel.isVisible, !isUpdatingFrame, !appState.currentScheme.isWubi else { return }
+        appState.setSavedFrame(panel.frame, for: appState.displayMode)
     }
 }

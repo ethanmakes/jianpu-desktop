@@ -7,6 +7,7 @@ import ServiceManagement
 final class AppState: ObservableObject {
     private enum Keys {
         static let schemeID = "jianpu.schemeID"
+        static let displayMode = "jianpu.displayMode"
         static let sortMode = "jianpu.sortMode"
         static let themeSelection = "jianpu.themeSelection"
         static let opacity = "jianpu.opacity"
@@ -18,6 +19,8 @@ final class AppState: ObservableObject {
         static let hasSavedOrigin = "jianpu.hasSavedOrigin"
         static let originX = "jianpu.originX"
         static let originY = "jianpu.originY"
+        static let indexFrame = "jianpu.indexFrame"
+        static let keyboardFrame = "jianpu.keyboardFrame"
         static let followInputSource = "jianpu.followInputSource"
         static let enabledInputSourceIDs = "jianpu.enabledInputSourceIDs"
         static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
@@ -29,6 +32,10 @@ final class AppState: ObservableObject {
 
     @Published var schemeID: String {
         didSet { defaults.set(schemeID, forKey: Keys.schemeID) }
+    }
+
+    @Published var displayMode: DisplayMode {
+        didSet { defaults.set(displayMode.rawValue, forKey: Keys.displayMode) }
     }
 
     @Published var sortMode: SortMode {
@@ -79,6 +86,31 @@ final class AppState: ObservableObject {
             } else {
                 defaults.set(false, forKey: Keys.hasSavedOrigin)
             }
+        }
+    }
+
+    @Published var indexFrame: CGRect? {
+        didSet { saveFrame(indexFrame, forKey: Keys.indexFrame) }
+    }
+
+    @Published var keyboardFrame: CGRect? {
+        didSet { saveFrame(keyboardFrame, forKey: Keys.keyboardFrame) }
+    }
+
+    func savedFrame(for mode: DisplayMode) -> CGRect? {
+        switch mode {
+        case .index: return indexFrame
+        case .keyboard: return keyboardFrame
+        }
+    }
+
+    func setSavedFrame(_ frame: CGRect, for mode: DisplayMode) {
+        switch mode {
+        case .index:
+            indexFrame = frame
+            savedOrigin = frame.origin
+        case .keyboard:
+            keyboardFrame = frame
         }
     }
 
@@ -145,6 +177,12 @@ final class AppState: ObservableObject {
         self.engine = engine
 
         self.schemeID = defaults.string(forKey: Keys.schemeID) ?? SchemeRepository.defaultSchemeID
+        if let rawMode = defaults.string(forKey: Keys.displayMode),
+           let parsedMode = DisplayMode(rawValue: rawMode) {
+            self.displayMode = parsedMode
+        } else {
+            self.displayMode = .index
+        }
         if let rawSort = defaults.string(forKey: Keys.sortMode),
            let parsedSort = SortMode(rawValue: rawSort) {
             self.sortMode = parsedSort
@@ -185,6 +223,9 @@ final class AppState: ObservableObject {
             self.savedOrigin = nil
         }
 
+        self.indexFrame = Self.loadFrame(from: defaults, forKey: Keys.indexFrame)
+        self.keyboardFrame = Self.loadFrame(from: defaults, forKey: Keys.keyboardFrame)
+
         if defaults.object(forKey: Keys.followInputSource) != nil {
             self.followInputSource = defaults.bool(forKey: Keys.followInputSource)
         } else {
@@ -223,5 +264,19 @@ final class AppState: ObservableObject {
     private static func loadHotKey(from defaults: UserDefaults, forKey key: String) -> HotKeyShortcut? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(HotKeyShortcut.self, from: data)
+    }
+
+    private func saveFrame(_ frame: CGRect?, forKey key: String) {
+        if let frame {
+            defaults.set(NSStringFromRect(frame), forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private static func loadFrame(from defaults: UserDefaults, forKey key: String) -> CGRect? {
+        guard let str = defaults.string(forKey: key) else { return nil }
+        let rect = NSRectFromString(str)
+        return rect.size.width > 0 && rect.size.height > 0 ? rect : nil
     }
 }

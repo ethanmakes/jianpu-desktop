@@ -36,6 +36,19 @@ struct SettingsView: View {
                 }
 
                 HStack {
+                    Text("悬浮窗形态")
+                        .frame(width: 90, alignment: .leading)
+                    Picker("", selection: $appState.displayMode) {
+                        ForEach(DisplayMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(appState.currentScheme.isWubi)
+                }
+
+                HStack {
                     Text("韵母排序")
                         .frame(width: 90, alignment: .leading)
                     Picker("", selection: $appState.sortMode) {
@@ -45,11 +58,11 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(appState.currentScheme.isWubi)
+                    .disabled(appState.currentScheme.isWubi || appState.displayMode == .keyboard)
                 }
 
                 if appState.currentScheme.isWubi {
-                    Text("五笔 86 模式显示 25 键字根图，不适用韵母排序。")
+                    Text("五笔 86 模式固定显示 25 键字根图。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 94)

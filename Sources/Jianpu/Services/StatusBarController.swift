@@ -14,6 +14,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let toggleOverlayItem = NSMenuItem()
     private let searchItem = NSMenuItem()
     private let adjustPositionItem = NSMenuItem()
+    private let indexModeItem = NSMenuItem()
+    private let keyboardModeItem = NSMenuItem()
     private let schemeInfoItem = NSMenuItem()
     private let settingsItem = NSMenuItem()
     private let quitItem = NSMenuItem()
@@ -43,6 +45,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         adjustPositionItem.target = self
         adjustPositionItem.action = #selector(handleToggleAdjustPosition)
 
+        indexModeItem.title = "速查索引形态"
+        indexModeItem.target = self
+        indexModeItem.action = #selector(handleSelectIndexMode)
+
+        keyboardModeItem.title = "键盘图形态"
+        keyboardModeItem.target = self
+        keyboardModeItem.action = #selector(handleSelectKeyboardMode)
+
         schemeInfoItem.isEnabled = false
 
         settingsItem.title = "设置…"
@@ -58,6 +68,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(toggleOverlayItem)
         menu.addItem(searchItem)
         menu.addItem(adjustPositionItem)
+        menu.addItem(.separator())
+        menu.addItem(indexModeItem)
+        menu.addItem(keyboardModeItem)
         menu.addItem(.separator())
         menu.addItem(schemeInfoItem)
         menu.addItem(settingsItem)
@@ -87,7 +100,22 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             adjustPositionItem.title = "调整位置"
         }
         adjustPositionItem.state = appState.isAdjustingPosition ? .on : .off
+
+        let isWubi = appState.currentScheme.isWubi
+        indexModeItem.isEnabled = !isWubi
+        keyboardModeItem.isEnabled = !isWubi
+        indexModeItem.state = (!isWubi && appState.displayMode == .index) ? .on : .off
+        keyboardModeItem.state = (!isWubi && appState.displayMode == .keyboard) ? .on : .off
+
         schemeInfoItem.title = "当前方案：\(appState.currentScheme.name)"
+    }
+
+    @objc private func handleSelectIndexMode() {
+        appState.displayMode = .index
+    }
+
+    @objc private func handleSelectKeyboardMode() {
+        appState.displayMode = .keyboard
     }
 
     @objc private func handleToggleOverlay() {

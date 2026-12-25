@@ -85,15 +85,27 @@ struct OverlayContentView: View {
             VStack(spacing: 8) {
                 switch scheme {
                 case .shuangpin(let sp):
-                    ShuangpinIndexView(
-                        scheme: sp,
-                        sortMode: appState.sortMode,
-                        theme: theme,
-                        bgOpacity: appState.opacity,
-                        systemIsDark: appState.systemIsDark,
-                        isInteractive: appState.isOverlayInteractive,
-                        engine: appState.engine
-                    )
+                    switch appState.displayMode {
+                    case .index:
+                        ShuangpinIndexView(
+                            scheme: sp,
+                            sortMode: appState.sortMode,
+                            theme: theme,
+                            bgOpacity: appState.opacity,
+                            systemIsDark: appState.systemIsDark,
+                            isInteractive: appState.isOverlayInteractive,
+                            engine: appState.engine
+                        )
+                    case .keyboard:
+                        ShuangpinKeyboardView(
+                            scheme: sp,
+                            theme: theme,
+                            bgOpacity: appState.opacity,
+                            systemIsDark: appState.systemIsDark,
+                            isInteractive: appState.isOverlayInteractive,
+                            engine: appState.engine
+                        )
+                    }
                 case .wubi(let wubi):
                     WubiChartView(
                         scheme: wubi,
@@ -288,6 +300,223 @@ private struct IndexGroupCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(theme.borderColor, lineWidth: 0.75)
+        )
+    }
+}
+
+private struct ShuangpinKeyboardView: View {
+    let scheme: ShuangpinScheme
+    let theme: ThemePalette
+    let bgOpacity: Double
+    let systemIsDark: Bool
+    let isInteractive: Bool
+    let engine: ShuangpinEngine
+
+    private var lowOpacityDarkBadgeOpacity: Double {
+        let isDark = theme.isGlass ? systemIsDark : (theme.tone == .dark)
+        guard isDark else { return 0 }
+        return 0.48 * min(1.0, max(0.0, (0.80 - bgOpacity) / 0.55))
+    }
+
+    var body: some View {
+        let specials = engine.specialInitials(for: scheme)
+        let specialByKey = engine.specialInitialByKey(for: scheme)
+        let keyFinals = engine.keyFinals(for: scheme)
+
+        VStack(spacing: 8) {
+            // Top bar (entire strip is drag area when interactive)
+            HStack(spacing: 10) {
+                Text("\(scheme.shortName) · 键盘图")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.titleColor)
+
+                Divider()
+                    .frame(height: 12)
+                    .overlay(theme.borderColor)
+
+                Text("特殊声母")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(theme.secondaryTextColor)
+
+                HStack(spacing: 12) {
+                    ForEach(specials) { item in
+                        HStack(spacing: 4) {
+                            Text(item.initial)
+                                .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(theme.textColor)
+                            Text("→")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(theme.secondaryTextColor)
+                            Text(item.displayKey)
+                                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(theme.accentColor)
+                                .padding(.horizontal, lowOpacityDarkBadgeOpacity > 0 ? 4 : 0)
+                                .background(
+                                    Color.black.opacity(lowOpacityDarkBadgeOpacity),
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                )
+                        }
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if isInteractive {
+                    Text("拖动此栏移动")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(theme.accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(theme.accentColor.opacity(0.14), in: Capsule())
+                }
+            }
+            .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(isInteractive ? theme.accentColor.opacity(0.12) : cardFill)
+            .overlay(TopBarDragArea(isEnabled: isInteractive))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isInteractive ? theme.accentColor.opacity(0.65) : theme.borderColor, lineWidth: isInteractive ? 1 : 0.75)
+            )
+
+            // Three staggered QWERTY rows
+            VStack(spacing: 6) {
+                // Row 1: Q - P (10 keys)
+                HStack(spacing: 6) {
+                    ForEach(ShuangpinEngine.keyRows[0], id: \.self) { keyChar in
+                        ShuangpinKeycapView(
+                            keyChar: keyChar,
+                            finals: keyFinals[keyChar] ?? [],
+                            specialInitial: specialByKey[keyChar],
+                            theme: theme,
+                            bgOpacity: bgOpacity,
+                            systemIsDark: systemIsDark,
+                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
+                            cardFill: cardFill
+                        )
+                    }
+                }
+
+                // Row 2: A - ; (10 keys, slight stagger)
+                HStack(spacing: 6) {
+                    ForEach(ShuangpinEngine.keyRows[1], id: \.self) { keyChar in
+                        ShuangpinKeycapView(
+                            keyChar: keyChar,
+                            finals: keyFinals[keyChar] ?? [],
+                            specialInitial: specialByKey[keyChar],
+                            theme: theme,
+                            bgOpacity: bgOpacity,
+                            systemIsDark: systemIsDark,
+                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
+                            cardFill: cardFill
+                        )
+                    }
+                }
+                .padding(.leading, 16)
+
+                // Row 3: Z - M (7 keys, keyboard stagger)
+                HStack(spacing: 6) {
+                    ForEach(ShuangpinEngine.keyRows[2], id: \.self) { keyChar in
+                        ShuangpinKeycapView(
+                            keyChar: keyChar,
+                            finals: keyFinals[keyChar] ?? [],
+                            specialInitial: specialByKey[keyChar],
+                            theme: theme,
+                            bgOpacity: bgOpacity,
+                            systemIsDark: systemIsDark,
+                            badgeBackingOpacity: lowOpacityDarkBadgeOpacity,
+                            cardFill: cardFill
+                        )
+                    }
+                }
+                .padding(.leading, 44)
+                .padding(.trailing, 150)
+            }
+        }
+    }
+
+    private var cardFill: Color {
+        if theme.isGlass {
+            return Color.primary.opacity(0.05 * bgOpacity)
+        }
+        return theme.panelColor.opacity(bgOpacity * 0.76)
+    }
+}
+
+private struct ShuangpinKeycapView: View {
+    let keyChar: String
+    let finals: [FinalItem]
+    let specialInitial: String?
+    let theme: ThemePalette
+    let bgOpacity: Double
+    let systemIsDark: Bool
+    let badgeBackingOpacity: Double
+    let cardFill: Color
+
+    private var displayLetter: String {
+        keyChar == ";" ? ";" : keyChar.uppercased()
+    }
+
+    private var isSpecial: Bool {
+        specialInitial != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(displayLetter)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundStyle(isSpecial ? theme.accentColor : theme.titleColor)
+
+                Spacer(minLength: 0)
+
+                if let specialInitial {
+                    Text(specialInitial)
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.accentColor)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(
+                            badgeBackingOpacity > 0
+                                ? Color.black.opacity(badgeBackingOpacity)
+                                : theme.accentColor.opacity(0.16),
+                            in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        )
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if finals.isEmpty {
+                Text("—")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.55))
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(finals) { item in
+                        Text(item.label)
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(theme.textColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                }
+            }
+        }
+        .legibleText(theme: theme, bgOpacity: bgOpacity, systemIsDark: systemIsDark)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 68, alignment: .topLeading)
+        .background(cardFill)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(
+                    isSpecial ? theme.accentColor.opacity(0.85) : theme.borderColor,
+                    lineWidth: isSpecial ? 1.4 : 0.75
+                )
         )
     }
 }
