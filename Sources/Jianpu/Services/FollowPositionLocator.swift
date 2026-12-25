@@ -10,6 +10,7 @@ enum AnchorTier {
 
 struct LocatedAnchor {
     let origin: CGPoint
+    let screenFrame: CGRect
     let tier: AnchorTier
 }
 
@@ -50,7 +51,7 @@ enum FollowPositionLocator {
                     targetVisibleFrame: screen.visibleFrame,
                     verticalOffset: verticalOffset
                 )
-                return LocatedAnchor(origin: origin, tier: .focusedInput)
+                return LocatedAnchor(origin: origin, screenFrame: screen.frame, tier: .focusedInput)
             }
         }
 
@@ -67,7 +68,7 @@ enum FollowPositionLocator {
                     targetVisibleFrame: screen.visibleFrame,
                     verticalOffset: verticalOffset
                 )
-                return LocatedAnchor(origin: origin, tier: .frontmostWindow)
+                return LocatedAnchor(origin: origin, screenFrame: screen.frame, tier: .frontmostWindow)
             }
         }
 
@@ -86,7 +87,7 @@ enum FollowPositionLocator {
             targetVisibleFrame: target.visibleFrame,
             verticalOffset: verticalOffset
         )
-        return LocatedAnchor(origin: origin, tier: .mouseCursor)
+        return LocatedAnchor(origin: origin, screenFrame: target.frame, tier: .mouseCursor)
     }
 
     // MARK: - Tier 1: AX Focused Input

@@ -52,8 +52,9 @@ public enum FollowAnchorLayout {
     }
 
     /// Computes a clamped overlay origin on the target screen's visibleFrame.
-    /// Places the panel above the anchor by `verticalOffset` (avoiding IME candidate bar);
-    /// flips below if there isn't enough room above, and guarantees zero cross-screen overflow.
+    /// 1. Places above `anchor + verticalOffset` (or flips below) with normal `edgeMargin`.
+    /// 2. On smaller screens, shrinks edge margins first so vertical clearance ≥ minClearance is preserved.
+    /// 3. If neither above nor below can clear the IME candidate zone vertically, shifts horizontally to the side.
     public static func computeOverlayOrigin(
         anchorAppKitRect: CGRect,
         panelSize: CGSize,
@@ -72,19 +73,56 @@ public enum FollowAnchorLayout {
         let aboveY = anchorAppKitRect.maxY + verticalOffset
         let belowY = anchorAppKitRect.minY - verticalOffset - panelSize.height
 
-        let chosenY: CGFloat
+        // Step 1: Standard placement with normal margin and full verticalOffset
         if aboveY <= maxY {
-            chosenY = max(aboveY, minY)
-        } else if belowY >= minY {
-            chosenY = min(belowY, maxY)
-        } else {
-            // Neither side fits cleanly without clamping; pick the side with more vertical space.
-            let spaceAbove = targetVisibleFrame.maxY - anchorAppKitRect.maxY
-            let spaceBelow = anchorAppKitRect.minY - targetVisibleFrame.minY
-            chosenY = spaceAbove >= spaceBelow ? maxY : minY
+            return CGPoint(x: round(clampedX), y: round(max(aboveY, minY)))
+        }
+        if belowY >= minY {
+            return CGPoint(x: round(clampedX), y: round(min(belowY, maxY)))
         }
 
-        return CGPoint(x: round(clampedX), y: round(chosenY))
+        // Step 2: Shrink screen edge margins to 0 to preserve candidate-bar vertical clearance
+        let tightMinY = targetVisibleFrame.minY
+        let tightMaxY = max(tightMinY, targetVisibleFrame.maxY - panelSize.height)
+        let minClearance = min(verticalOffset, 38)
+
+        if anchorAppKitRect.maxY + minClearance <= tightMaxY {
+            let y = min(aboveY, tightMaxY)
+            return CGPoint(x: round(clampedX), y: round(y))
+        }
+        if anchorAppKitRect.minY - minClearance - panelSize.height >= tightMinY {
+            let y = max(belowY, tightMinY)
+            return CGPoint(x: round(clampedX), y: round(y))
+        }
+
+        // Step 3: Neither above nor below fits vertically -> shift horizontally beside caret & candidate bar
+        let spaceAbove = targetVisibleFrame.maxY - anchorAppKitRect.maxY
+        let spaceBelow = anchorAppKitRect.minY - targetVisibleFrame.minY
+        let fallbackY = spaceAbove >= spaceBelow ? tightMaxY : tightMinY
+
+        let tightMinX = targetVisibleFrame.minX
+        let tightMaxX = max(tightMinX, targetVisibleFrame.maxX - panelSize.width)
+
+        // Candidate bar typically extends ~180–200pt to the right of the caret
+        let candidateLeft = anchorAppKitRect.minX - 16
+        let candidateRight = anchorAppKitRect.maxX + 190
+
+        // Try placing cleanly to the right of the candidate bar
+        if candidateRight <= tightMaxX {
+            return CGPoint(x: round(candidateRight), y: round(fallbackY))
+        }
+        // Try placing cleanly to the left of the caret
+        let leftCandidateX = candidateLeft - panelSize.width
+        if leftCandidateX >= tightMinX {
+            return CGPoint(x: round(leftCandidateX), y: round(fallbackY))
+        }
+
+        // Pick whichever horizontal extreme overlaps the candidate zone least
+        let leftOverlap = max(0, (tightMinX + panelSize.width) - candidateLeft)
+        let rightOverlap = max(0, candidateRight - tightMaxX)
+        let chosenX = leftOverlap <= rightOverlap ? tightMinX : tightMaxX
+
+        return CGPoint(x: round(chosenX), y: round(fallbackY))
     }
 
     private static func distanceSquared(from point: CGPoint, to rect: CGRect) -> CGFloat {

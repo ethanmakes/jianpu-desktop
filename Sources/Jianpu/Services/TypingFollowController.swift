@@ -19,10 +19,12 @@ final class TypingFollowController {
     private var isManuallyHiddenInSession = false
     private var wasAutoShownInProficientMode = false
     private var lastKeystrokeDate: Date?
+    private var lastLocateCheckDate: Date = .distantPast
 
     var isInputSourceAllowed: (() -> Bool)?
     var onAutoShow: (() -> Void)?
     var onAutoHide: (() -> Void)?
+    var onCheckScreenReposition: (() -> Void)?
 
     /// Virtual keyCodes for A–Z and ';' (used for 'ing' in Microsoft/Sogou/Ziguang).
     private static let letterKeyCodes: Set<UInt16> = [
@@ -270,7 +272,11 @@ final class TypingFollowController {
 
         if isLetter {
             if !appState.isOverlayVisible {
+                lastLocateCheckDate = now
                 onAutoShow?()
+            } else if now.timeIntervalSince(lastLocateCheckDate) >= 1.0 {
+                lastLocateCheckDate = now
+                onCheckScreenReposition?()
             }
             resetIdleTimer()
         } else if isContinuation && appState.isOverlayVisible {

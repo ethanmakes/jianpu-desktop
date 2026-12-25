@@ -49,6 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typingFollowController.onAutoHide = { [weak state] in
             state?.isOverlayVisible = false
         }
+        typingFollowController.onCheckScreenReposition = { [weak overlayController] in
+            overlayController?.repositionInFollowModeIfVisible(onlyIfScreenChanged: true)
+        }
 
         inputSourceManager.onInputSourceChanged = { [weak typingFollowController] allowed in
             typingFollowController?.handleInputSourceChanged(isAllowed: allowed)

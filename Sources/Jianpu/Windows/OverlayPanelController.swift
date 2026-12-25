@@ -90,6 +90,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var isAnimatingOut = false
     private var isUpdatingFrame = false
+    private var lastLocatedScreenFrame: CGRect?
 
     private static let shuangpinIndexSize = NSSize(width: 600, height: 420)
     private static let shuangpinKeyboardSize = NSSize(width: 760, height: 288)
@@ -155,6 +156,17 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
                     }
                     self?.hidePanel()
                 }
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] notification in
+                guard let self else { return }
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+                self.repositionInFollowModeIfVisible(onlyIfScreenChanged: false)
             }
             .store(in: &cancellables)
     }
@@ -247,7 +259,17 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func applyFollowPositionFrame() {
+    func repositionInFollowModeIfVisible(onlyIfScreenChanged: Bool) {
+        guard appState.positionMode == .follow,
+              appState.isOverlayVisible,
+              panel.isVisible,
+              !appState.isAdjustingPosition else {
+            return
+        }
+        applyFollowPositionFrame(onlyIfScreenChanged: onlyIfScreenChanged)
+    }
+
+    private func applyFollowPositionFrame(onlyIfScreenChanged: Bool = false) {
         isUpdatingFrame = true
         defer { isUpdatingFrame = false }
 
@@ -266,6 +288,12 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             panelSize: size,
             verticalOffset: CGFloat(appState.followVerticalOffset)
         )
+        if onlyIfScreenChanged,
+           let lastScreen = lastLocatedScreenFrame,
+           lastScreen == located.screenFrame {
+            return
+        }
+        lastLocatedScreenFrame = located.screenFrame
         panel.setFrame(NSRect(origin: located.origin, size: size), display: true)
     }
 

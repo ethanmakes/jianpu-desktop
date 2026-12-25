@@ -204,5 +204,19 @@ final class JianpuCoreTests: XCTestCase {
         )
         // Below caret: 820 - 60 - 420 = 340
         XCTAssertEqual(flippedOrigin.y, 340, accuracy: 0.01)
+
+        // Small screen (1280x800) with centered caret (640, 390): neither above nor below fits 420pt + clearance,
+        // so it must shift horizontally beside the caret/candidate zone rather than covering it!
+        let smallVisible = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let midCaret = CGRect(x: 640, y: 390, width: 2, height: 20)
+        let smallOrigin = FollowAnchorLayout.computeOverlayOrigin(
+            anchorAppKitRect: midCaret,
+            panelSize: panelSize,
+            targetVisibleFrame: smallVisible,
+            verticalOffset: 60
+        )
+        let overlayRect = CGRect(origin: smallOrigin, size: panelSize)
+        let candidateZone = CGRect(x: midCaret.minX, y: midCaret.minY - 36, width: 180, height: 56)
+        XCTAssertFalse(overlayRect.intersects(candidateZone), "Overlay should shift horizontally to avoid covering candidate bar on small screens")
     }
 }
