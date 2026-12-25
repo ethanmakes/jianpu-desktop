@@ -130,9 +130,9 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             .store(in: &cancellables)
 
         appState.$isAdjustingPosition
-            .combineLatest(appState.$isSettingsOpen)
-            .sink { [weak self] _, _ in
-                self?.syncInteractivity()
+            .removeDuplicates()
+            .sink { [weak self] isAdjusting in
+                self?.syncInteractivity(isInteractive: isAdjusting)
             }
             .store(in: &cancellables)
 
@@ -147,6 +147,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
         appState.$isOverlayVisible
             .removeDuplicates()
+            .receive(on: RunLoop.main)
             .sink { [weak self] visible in
                 if visible {
                     self?.showPanel()
@@ -177,8 +178,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.invalidateShadow()
     }
 
-    private func syncInteractivity() {
-        let interactive = appState.isOverlayInteractive
+    private func syncInteractivity(isInteractive: Bool? = nil) {
+        let interactive = isInteractive ?? appState.isOverlayInteractive
         panel.ignoresMouseEvents = !interactive
         // Keep window-background dragging disabled so only the top title bar drags the window.
         panel.isMovableByWindowBackground = false

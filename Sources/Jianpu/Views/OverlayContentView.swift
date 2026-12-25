@@ -29,11 +29,26 @@ private struct TopBarDragArea: NSViewRepresentable {
         }
 
         override func mouseDown(with event: NSEvent) {
-            guard isDragEnabled else {
+            guard isDragEnabled, let win = window else {
                 super.mouseDown(with: event)
                 return
             }
-            window?.performDrag(with: event)
+            let startMouse = NSEvent.mouseLocation
+            let startOrigin = win.frame.origin
+            NSCursor.closedHand.push()
+            defer { NSCursor.pop() }
+
+            while let next = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                let currentMouse = NSEvent.mouseLocation
+                let newOrigin = NSPoint(
+                    x: round(startOrigin.x + (currentMouse.x - startMouse.x)),
+                    y: round(startOrigin.y + (currentMouse.y - startMouse.y))
+                )
+                win.setFrameOrigin(newOrigin)
+                if next.type == .leftMouseUp {
+                    break
+                }
+            }
         }
 
         override func resetCursorRects() {
