@@ -39,6 +39,7 @@ strip -x "${MACOS_DIR}/${APP_NAME}"
 
 echo "==> Ad-hoc codesigning ${APP_NAME}.app..."
 codesign --force --deep --sign - "$APP_BUNDLE"
+touch "$APP_BUNDLE"
 
 APP_SIZE_KB="$(du -sk "$APP_BUNDLE" | awk '{print $1}')"
 APP_SIZE_HUMAN="$(du -sh "$APP_BUNDLE" | awk '{print $1}')"

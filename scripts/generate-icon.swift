@@ -1,63 +1,63 @@
 #!/usr/bin/env swift
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
+import ImageIO
 
 guard CommandLine.arguments.count >= 2 else {
-    fputs("Usage: generate-icon.swift <output-icns-path> [optional-preview-png-path]\n", stderr)
+    fputs("Usage: generate-icon.swift <output-icns-path>\n", stderr)
     exit(1)
 }
 
 let outputICNS = URL(fileURLWithPath: CommandLine.arguments[1])
-let previewPNG = CommandLine.arguments.count >= 3 ? URL(fileURLWithPath: CommandLine.arguments[2]) : nil
+let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 
 func srgbColor(_ hex: UInt32, alpha: CGFloat = 1.0) -> CGColor {
     let r = CGFloat((hex >> 16) & 0xFF) / 255.0
     let g = CGFloat((hex >> 8) & 0xFF) / 255.0
     let b = CGFloat(hex & 0xFF) / 255.0
-    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-    return CGColor(colorSpace: cs, components: [r, g, b, alpha])!
+    return CGColor(colorSpace: srgb, components: [r, g, b, alpha])!
 }
 
-func renderIconPNG(pixelSize: Int) -> Data {
+/// Renders the keycap icon directly from vector paths and CoreText glyphs at the exact target pixel resolution
+/// (never scaling from another bitmap).
+func renderVectorIconCGImage(pixelSize: Int) -> CGImage {
     let size = CGFloat(pixelSize)
-    guard let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: pixelSize,
-        pixelsHigh: pixelSize,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .calibratedRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    ) else {
-        fatalError("Failed to allocate bitmap")
-    }
-    rep.size = NSSize(width: size, height: size)
 
-    NSGraphicsContext.saveGraphicsState()
-    let nsContext = NSGraphicsContext(bitmapImageRep: rep)!
-    NSGraphicsContext.current = nsContext
-    let ctx = nsContext.cgContext
+    guard let ctx = CGContext(
+        data: nil,
+        width: pixelSize,
+        height: pixelSize,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: srgb,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ) else {
+        fatalError("Failed to create CGContext for \(pixelSize)x\(pixelSize)")
+    }
 
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
     ctx.interpolationQuality = .high
+    ctx.setAllowsFontSmoothing(true)
+    ctx.setShouldSmoothFonts(false)
 
-    // macOS standard squircle padding (~9.2% inset on 1024px canvas)
-    let inset = size * 0.092
+    // At small sizes (16px / 32px / 64px), tighten outer margin slightly so the keycap & "UL" stay crisp in System Settings lists
+    let insetRatio: CGFloat = pixelSize <= 32 ? 0.062 : (pixelSize <= 64 ? 0.078 : 0.092)
+    let inset = round(size * insetRatio)
     let outerRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
     let outerRadius = outerRect.width * 0.225
 
     // 1. Subtle drop shadow under keycap base
     ctx.saveGState()
-    ctx.setShadow(
-        offset: CGSize(width: 0, height: -size * 0.018),
-        blur: size * 0.04,
-        color: srgbColor(0x102D4C, alpha: 0.22)
-    )
+    if pixelSize >= 32 {
+        ctx.setShadow(
+            offset: CGSize(width: 0, height: -size * 0.018),
+            blur: size * 0.038,
+            color: srgbColor(0x102D4C, alpha: 0.22)
+        )
+    }
     let basePath = CGPath(roundedRect: outerRect, cornerWidth: outerRadius, cornerHeight: outerRadius, transform: nil)
     ctx.setFillColor(srgbColor(0xD8E7EE))
     ctx.addPath(basePath)
@@ -69,8 +69,8 @@ func renderIconPNG(pixelSize: Int) -> Data {
     ctx.addPath(basePath)
     ctx.clip()
     let baseGrad = CGGradient(
-        colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-        colors: [srgbColor(0xECF4F7), srgbColor(0xCFE1E9)] as CFArray,
+        colorsSpace: srgb,
+        colors: [srgbColor(0xECF4F7), srgbColor(0xCBE0E8)] as CFArray,
         locations: [0.0, 1.0]
     )!
     ctx.drawLinearGradient(
@@ -83,16 +83,16 @@ func renderIconPNG(pixelSize: Int) -> Data {
 
     // 3. Keycap outer rim stroke
     ctx.saveGState()
-    ctx.setStrokeColor(srgbColor(0x102D4C, alpha: 0.14))
+    ctx.setStrokeColor(srgbColor(0x102D4C, alpha: pixelSize <= 32 ? 0.22 : 0.15))
     ctx.setLineWidth(max(1.0, size * 0.008))
     ctx.addPath(basePath)
     ctx.strokePath()
     ctx.restoreGState()
 
     // 4. Raised keycap top surface (#FCFEFF porcelain)
-    let topSideInset = outerRect.width * 0.075
-    let topTopInset = outerRect.height * 0.055
-    let topBottomInset = outerRect.height * 0.125
+    let topSideInset = outerRect.width * (pixelSize <= 32 ? 0.065 : 0.075)
+    let topTopInset = outerRect.height * (pixelSize <= 32 ? 0.05 : 0.055)
+    let topBottomInset = outerRect.height * (pixelSize <= 32 ? 0.105 : 0.125)
     let topRect = CGRect(
         x: outerRect.minX + topSideInset,
         y: outerRect.minY + topBottomInset,
@@ -103,11 +103,13 @@ func renderIconPNG(pixelSize: Int) -> Data {
     let topPath = CGPath(roundedRect: topRect, cornerWidth: topRadius, cornerHeight: topRadius, transform: nil)
 
     ctx.saveGState()
-    ctx.setShadow(
-        offset: CGSize(width: 0, height: -size * 0.008),
-        blur: size * 0.018,
-        color: srgbColor(0x102D4C, alpha: 0.10)
-    )
+    if pixelSize >= 32 {
+        ctx.setShadow(
+            offset: CGSize(width: 0, height: -size * 0.008),
+            blur: size * 0.016,
+            color: srgbColor(0x102D4C, alpha: 0.10)
+        )
+    }
     ctx.setFillColor(srgbColor(0xFCFEFF))
     ctx.addPath(topPath)
     ctx.fillPath()
@@ -115,93 +117,90 @@ func renderIconPNG(pixelSize: Int) -> Data {
 
     // Inner subtle highlight border on top keycap face
     ctx.saveGState()
-    ctx.setStrokeColor(srgbColor(0x102D4C, alpha: 0.08))
+    ctx.setStrokeColor(srgbColor(0x102D4C, alpha: 0.09))
     ctx.setLineWidth(max(0.75, size * 0.005))
     ctx.addPath(topPath)
     ctx.strokePath()
     ctx.restoreGState()
 
-    // 5. Big bold "UL" centered in the keycap face (#102D4C deep blue)
-    let fontSize = topRect.width * 0.54
-    let baseFont = NSFont.systemFont(ofSize: fontSize, weight: .bold)
-    let font: NSFont
+    // 5. Vector glyph rendering for bold "UL" (#102D4C deep blue) via CoreText at exact pixel resolution
+    let fontSize = topRect.width * (pixelSize <= 32 ? 0.58 : 0.54)
+    let baseFont = NSFont.systemFont(ofSize: fontSize, weight: pixelSize <= 32 ? .heavy : .bold)
+    let nsFont: NSFont
     if let roundedDesc = baseFont.fontDescriptor.withDesign(.rounded),
        let roundedFont = NSFont(descriptor: roundedDesc, size: fontSize) {
-        font = roundedFont
+        nsFont = roundedFont
     } else {
-        font = baseFont
+        nsFont = baseFont
     }
+    let ctFont = nsFont as CTFont
 
-    let textColor = NSColor(
-        srgbRed: CGFloat(0x10) / 255.0,
-        green: CGFloat(0x2D) / 255.0,
-        blue: CGFloat(0x4C) / 255.0,
-        alpha: 1.0
-    )
     let attrs: [NSAttributedString.Key: Any] = [
-        .font: font,
-        .foregroundColor: textColor,
-        .kern: -fontSize * 0.02,
+        kCTFontAttributeName as NSAttributedString.Key: ctFont,
+        kCTForegroundColorAttributeName as NSAttributedString.Key: srgbColor(0x102D4C),
+        kCTKernAttributeName as NSAttributedString.Key: -fontSize * 0.02,
     ]
     let attrStr = NSAttributedString(string: "UL", attributes: attrs)
-    let textBounds = attrStr.boundingRect(
-        with: CGSize(width: topRect.width * 2, height: topRect.height * 2),
-        options: [.usesLineFragmentOrigin, .usesFontLeading]
-    )
-    let drawX = topRect.midX - textBounds.width / 2 - textBounds.origin.x
-    let drawY = topRect.midY - textBounds.height / 2 - textBounds.origin.y
-    attrStr.draw(at: NSPoint(x: drawX, y: drawY))
+    let line = CTLineCreateWithAttributedString(attrStr)
+    let imageBounds = CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds])
 
-    NSGraphicsContext.restoreGraphicsState()
+    let drawX = topRect.midX - imageBounds.width / 2 - imageBounds.origin.x
+    let drawY = topRect.midY - imageBounds.height / 2 - imageBounds.origin.y
 
-    guard let pngData = rep.representation(using: .png, properties: [:]) else {
-        fatalError("Failed to encode PNG")
+    ctx.saveGState()
+    ctx.textMatrix = .identity
+    ctx.textPosition = CGPoint(x: drawX, y: drawY)
+    CTLineDraw(line, ctx)
+    ctx.restoreGState()
+
+    guard let cgImage = ctx.makeImage() else {
+        fatalError("Failed to create CGImage for \(pixelSize)x\(pixelSize)")
     }
-    return pngData
+    return cgImage
 }
 
-func appendUInt32BE(_ data: inout Data, _ value: UInt32) {
-    var big = value.bigEndian
-    withUnsafeBytes(of: &big) { data.append(contentsOf: $0) }
-}
-
-// Standard macOS PNG-based ICNS chunks (keeps file compact while crisp at every DPI)
-let chunks: [(String, Int)] = [
-    ("icp4", 16),
-    ("icp5", 32),
-    ("ic11", 32),
-    ("icp6", 64),
-    ("ic12", 64),
-    ("ic07", 128),
-    ("ic13", 256),
-    ("ic08", 256),
-    ("ic14", 512),
-    ("ic09", 512),
-    ("ic10", 1024),
+// Complete Apple-standard macOS icon slots (16, 32, 64, 128, 256, 512, 1024px across 1x @72dpi & @2x @144dpi)
+// Encoded via Apple's native ImageIO "com.apple.icns" destination so TOC and Retina @2x DPI metadata are 100% canonical.
+let iconEntries: [(pointSize: Int, scale: Int)] = [
+    (16, 1),    // 16x16   (16pt @1x, 72 DPI)
+    (16, 2),    // 32x32   (16pt @2x, 144 DPI)
+    (32, 1),    // 32x32   (32pt @1x, 72 DPI)
+    (32, 2),    // 64x64   (32pt @2x, 144 DPI)
+    (128, 1),   // 128x128 (128pt @1x, 72 DPI)
+    (128, 2),   // 256x256 (128pt @2x, 144 DPI)
+    (256, 1),   // 256x256 (256pt @1x, 72 DPI)
+    (256, 2),   // 512x512 (256pt @2x, 144 DPI)
+    (512, 1),   // 512x512 (512pt @1x, 72 DPI)
+    (512, 2),   // 1024x1024 (512pt @2x, 144 DPI)
 ]
 
-var cache: [Int: Data] = [:]
-var body = Data()
+try FileManager.default.createDirectory(at: outputICNS.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-for (tag, px) in chunks {
-    let png = cache[px] ?? {
-        let rendered = renderIconPNG(pixelSize: px)
-        cache[px] = rendered
-        return rendered
-    }()
-    body.append(contentsOf: tag.utf8)
-    appendUInt32BE(&body, UInt32(8 + png.count))
-    body.append(png)
+var renderedByPixels: [Int: CGImage] = [:]
+guard let dest = CGImageDestinationCreateWithURL(
+    outputICNS as CFURL,
+    "com.apple.icns" as CFString,
+    iconEntries.count,
+    nil
+) else {
+    fatalError("Failed to create ICNS destination at \(outputICNS.path)")
 }
 
-var icns = Data()
-icns.append(contentsOf: "icns".utf8)
-appendUInt32BE(&icns, UInt32(8 + body.count))
-icns.append(body)
+for entry in iconEntries {
+    let px = entry.pointSize * entry.scale
+    let cgImage = renderedByPixels[px] ?? {
+        let img = renderVectorIconCGImage(pixelSize: px)
+        renderedByPixels[px] = img
+        return img
+    }()
+    let dpi = entry.scale == 2 ? 144 : 72
+    let props: [CFString: Any] = [
+        kCGImagePropertyDPIWidth: dpi,
+        kCGImagePropertyDPIHeight: dpi,
+    ]
+    CGImageDestinationAddImage(dest, cgImage, props as CFDictionary)
+}
 
-try FileManager.default.createDirectory(at: outputICNS.deletingLastPathComponent(), withIntermediateDirectories: true)
-try icns.write(to: outputICNS)
-
-if let previewPNG, let png512 = cache[512] {
-    try png512.write(to: previewPNG)
+guard CGImageDestinationFinalize(dest) else {
+    fatalError("Failed to finalize ICNS at \(outputICNS.path)")
 }
