@@ -157,4 +157,52 @@ final class JianpuCoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(HotKeyShortcut.self, from: data)
         XCTAssertEqual(decoded, shortcut)
     }
+
+    func testMultiDisplayCGToAppKitConversionAndClamping() {
+        // Primary display 1440x900 at (0,0); Secondary 1920x1080 to the right with aligned tops
+        let primary = ScreenBounds(
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 875)
+        )
+        let secondary = ScreenBounds(
+            frame: CGRect(x: 1440, y: -180, width: 1920, height: 1080),
+            visibleFrame: CGRect(x: 1440, y: -180, width: 1920, height: 1055)
+        )
+        let screens = [primary, secondary]
+        let panelSize = CGSize(width: 600, height: 420)
+
+        // Caret on secondary screen near bottom-left in CG coords (x=1500, y=900, h=20)
+        let cgCaret = CGRect(x: 1500, y: 900, width: 2, height: 20)
+        let appKitCaret = FollowAnchorLayout.cgRectToAppKit(cgCaret, primaryScreenHeight: 900)
+        // Expected AppKit Y = 900 - 900 - 20 = -20
+        XCTAssertEqual(appKitCaret.origin.y, -20, accuracy: 0.01)
+
+        let target = FollowAnchorLayout.targetScreen(for: appKitCaret, screens: screens)
+        XCTAssertEqual(target, secondary)
+
+        let origin = FollowAnchorLayout.computeOverlayOrigin(
+            anchorAppKitRect: appKitCaret,
+            panelSize: panelSize,
+            targetVisibleFrame: secondary.visibleFrame,
+            verticalOffset: 60
+        )
+        // Must stay strictly inside secondary screen (never crossing x < 1440 into primary!)
+        XCTAssertGreaterThanOrEqual(origin.x, secondary.visibleFrame.minX)
+        XCTAssertLessThanOrEqual(origin.x + panelSize.width, secondary.visibleFrame.maxX)
+        XCTAssertGreaterThanOrEqual(origin.y, secondary.visibleFrame.minY)
+        XCTAssertLessThanOrEqual(origin.y + panelSize.height, secondary.visibleFrame.maxY)
+        // Above caret by 60pt: appKitCaret.maxY (0) + 60 = 60
+        XCTAssertEqual(origin.y, 60, accuracy: 0.01)
+
+        // Caret near very top of primary screen -> should flip BELOW caret instead of overflowing top
+        let topCaretAppKit = CGRect(x: 700, y: 820, width: 2, height: 20)
+        let flippedOrigin = FollowAnchorLayout.computeOverlayOrigin(
+            anchorAppKitRect: topCaretAppKit,
+            panelSize: panelSize,
+            targetVisibleFrame: primary.visibleFrame,
+            verticalOffset: 60
+        )
+        // Below caret: 820 - 60 - 420 = 340
+        XCTAssertEqual(flippedOrigin.y, 340, accuracy: 0.01)
+    }
 }
