@@ -11,7 +11,7 @@
 最低系统要求：**macOS 14.0+**（需要 Xcode Command Line Tools / Swift 5.9+）。
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/ethanmakes/jianpu-desktop.git
 cd jianpu-desktop
 ./build.sh
 ```
