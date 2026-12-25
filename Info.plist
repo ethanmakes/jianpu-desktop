@@ -8,6 +8,8 @@
     <string>键谱</string>
     <key>CFBundleExecutable</key>
     <string>Jianpu</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.ethanmakes.jianpu</string>
     <key>CFBundleInfoDictionaryVersion</key>

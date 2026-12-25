@@ -31,6 +31,9 @@ cp "$BINARY_PATH" "${MACOS_DIR}/${APP_NAME}"
 cp "${ROOT_DIR}/Info.plist" "${CONTENTS_DIR}/Info.plist"
 cp -R "${ROOT_DIR}/Sources/JianpuCore/Resources/Data" "${RESOURCES_DIR}/Data"
 
+echo "==> Generating AppIcon.icns..."
+swift "${ROOT_DIR}/scripts/generate-icon.swift" "${RESOURCES_DIR}/AppIcon.icns"
+
 echo "==> Stripping binary..."
 strip -x "${MACOS_DIR}/${APP_NAME}"
 
