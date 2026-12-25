@@ -1,0 +1,110 @@
+import AppKit
+import JianpuCore
+
+@MainActor
+final class StatusBarController: NSObject, NSMenuDelegate {
+    private let appState: AppState
+    private let statusItem: NSStatusItem
+    private let menu: NSMenu
+
+    var onToggleOverlay: (() -> Void)?
+    var onOpenSearch: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
+
+    private let toggleOverlayItem = NSMenuItem()
+    private let searchItem = NSMenuItem()
+    private let adjustPositionItem = NSMenuItem()
+    private let schemeInfoItem = NSMenuItem()
+    private let settingsItem = NSMenuItem()
+    private let quitItem = NSMenuItem()
+
+    init(appState: AppState) {
+        self.appState = appState
+        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.menu = NSMenu()
+        super.init()
+
+        if let button = statusItem.button {
+            let image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "键谱")
+            image?.isTemplate = true
+            button.image = image
+            button.toolTip = "键谱"
+        }
+
+        menu.delegate = self
+
+        toggleOverlayItem.target = self
+        toggleOverlayItem.action = #selector(handleToggleOverlay)
+
+        searchItem.target = self
+        searchItem.action = #selector(handleOpenSearch)
+
+        adjustPositionItem.title = "调整位置"
+        adjustPositionItem.target = self
+        adjustPositionItem.action = #selector(handleToggleAdjustPosition)
+
+        schemeInfoItem.isEnabled = false
+
+        settingsItem.title = "设置…"
+        settingsItem.keyEquivalent = ","
+        settingsItem.target = self
+        settingsItem.action = #selector(handleOpenSettings)
+
+        quitItem.title = "退出键谱"
+        quitItem.keyEquivalent = "q"
+        quitItem.target = self
+        quitItem.action = #selector(handleQuit)
+
+        menu.addItem(toggleOverlayItem)
+        menu.addItem(searchItem)
+        menu.addItem(adjustPositionItem)
+        menu.addItem(.separator())
+        menu.addItem(schemeInfoItem)
+        menu.addItem(settingsItem)
+        menu.addItem(.separator())
+        menu.addItem(quitItem)
+
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let toggleBase = appState.isOverlayVisible ? "隐藏悬浮窗" : "显示悬浮窗"
+        if let shortcut = appState.mainHotKey {
+            toggleOverlayItem.title = "\(toggleBase)  \(shortcut.displayString)"
+        } else {
+            toggleOverlayItem.title = toggleBase
+        }
+
+        if let shortcut = appState.searchHotKey {
+            searchItem.title = "搜索拼音…  \(shortcut.displayString)"
+        } else {
+            searchItem.title = "搜索拼音…"
+        }
+
+        adjustPositionItem.state = appState.isAdjustingPosition ? .on : .off
+        schemeInfoItem.title = "当前方案：\(appState.currentScheme.name)"
+    }
+
+    @objc private func handleToggleOverlay() {
+        onToggleOverlay?()
+    }
+
+    @objc private func handleOpenSearch() {
+        onOpenSearch?()
+    }
+
+    @objc private func handleToggleAdjustPosition() {
+        appState.isAdjustingPosition.toggle()
+        if appState.isAdjustingPosition && !appState.isOverlayVisible {
+            appState.isOverlayVisible = true
+        }
+    }
+
+    @objc private func handleOpenSettings() {
+        onOpenSettings?()
+    }
+
+    @objc private func handleQuit() {
+        NSApp.terminate(nil)
+    }
+}

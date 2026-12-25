@@ -1,0 +1,164 @@
+import JianpuCore
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var appState: AppState
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                schemeSection
+                appearanceSection
+                hotkeySection
+                inputSourceSection
+                systemSection
+            }
+            .padding(20)
+        }
+        .frame(width: 480, height: 560)
+    }
+
+    private var schemeSection: some View {
+        SettingsGroupBox(title: "输入方案") {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("方案预设")
+                        .frame(width: 90, alignment: .leading)
+                    Picker("", selection: $appState.schemeID) {
+                        ForEach(appState.repository.allSchemes) { scheme in
+                            Text(scheme.name).tag(scheme.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                }
+
+                HStack {
+                    Text("韵母排序")
+                        .frame(width: 90, alignment: .leading)
+                    Picker("", selection: $appState.sortMode) {
+                        ForEach(SortMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(appState.currentScheme.isWubi)
+                }
+
+                if appState.currentScheme.isWubi {
+                    Text("五笔 86 模式显示 25 键字根图，不适用韵母排序。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 94)
+                }
+            }
+        }
+    }
+
+    private var appearanceSection: some View {
+        SettingsGroupBox(title: "外观与透明度") {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("皮肤")
+                        .frame(width: 90, alignment: .leading)
+                    Picker("", selection: $appState.themeSelection) {
+                        ForEach(ThemeSelection.allCases) { item in
+                            Text(item.displayName).tag(item)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                }
+
+                HStack {
+                    Text("背景透明度")
+                        .frame(width: 90, alignment: .leading)
+                    Slider(value: $appState.opacity, in: 0.5...1.0, step: 0.01)
+                    Text("\(Int(round(appState.opacity * 100)))%")
+                        .font(.system(.body, design: .monospaced))
+                        .frame(width: 44, alignment: .trailing)
+                }
+
+                Text("仅调节背景色或毛玻璃层透明度，文字始终保持清晰不透明。打开设置期间可直接拖动悬浮窗调整位置。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var hotkeySection: some View {
+        SettingsGroupBox(title: "全局快捷键") {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("启用全局快捷键", isOn: $appState.hotkeysEnabled)
+
+                HStack {
+                    Text("显隐悬浮窗")
+                        .frame(width: 90, alignment: .leading)
+                    Text(appState.mainHotKey?.displayString ?? "未设置")
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(appState.mainHotKey == nil ? .secondary : .primary)
+                    Spacer()
+                }
+
+                HStack {
+                    Text("搜索拼音")
+                        .frame(width: 90, alignment: .leading)
+                    Text(appState.searchHotKey?.displayString ?? "未设置（选填）")
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(appState.searchHotKey == nil ? .secondary : .primary)
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    private var inputSourceSection: some View {
+        SettingsGroupBox(title: "输入法联动") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("随输入法自动显隐（切英文 ABC 自动隐藏，切回中文恢复）", isOn: $appState.followInputSource)
+            }
+        }
+    }
+
+    private var systemSection: some View {
+        SettingsGroupBox(title: "系统") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("开机自动启动", isOn: Binding(
+                    get: { appState.launchAtLogin },
+                    set: { appState.setLaunchAtLogin($0) }
+                ))
+
+                if let err = appState.launchAtLoginError {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+    }
+}
+
+struct SettingsGroupBox<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading) {
+                content
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.75)
+            )
+        }
+    }
+}
