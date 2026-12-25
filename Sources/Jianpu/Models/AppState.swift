@@ -24,6 +24,9 @@ final class AppState: ObservableObject {
         static let followInputSource = "jianpu.followInputSource"
         static let enabledInputSourceIDs = "jianpu.enabledInputSourceIDs"
         static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
+        static let positionMode = "jianpu.positionMode"
+        static let autoHideDelay = "jianpu.autoHideDelay"
+        static let followVerticalOffset = "jianpu.followVerticalOffset"
     }
 
     private let defaults: UserDefaults
@@ -118,6 +121,34 @@ final class AppState: ObservableObject {
         didSet { defaults.set(followInputSource, forKey: Keys.followInputSource) }
     }
 
+    @Published var positionMode: PositionMode {
+        didSet { defaults.set(positionMode.rawValue, forKey: Keys.positionMode) }
+    }
+
+    /// Idle timeout (seconds) before overlay auto-hides in follow mode (1.0...15.0, default 4.0)
+    @Published var autoHideDelay: Double {
+        didSet {
+            let clamped = min(max(autoHideDelay, 1.0), 15.0)
+            if clamped != autoHideDelay {
+                autoHideDelay = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.autoHideDelay)
+        }
+    }
+
+    /// Upward vertical offset (pt) above input box to avoid IME candidate bar (40...160, default 60)
+    @Published var followVerticalOffset: Double {
+        didSet {
+            let clamped = min(max(followVerticalOffset, 40.0), 160.0)
+            if clamped != followVerticalOffset {
+                followVerticalOffset = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.followVerticalOffset)
+        }
+    }
+
     @Published var enabledInputSourceIDs: Set<String> {
         didSet {
             defaults.set(Array(enabledInputSourceIDs).sorted(), forKey: Keys.enabledInputSourceIDs)
@@ -135,6 +166,8 @@ final class AppState: ObservableObject {
     @Published var isSettingsOpen: Bool = false
     @Published var systemIsDark: Bool = false
     @Published var launchAtLoginError: String?
+    @Published var accessibilityAuthorized: Bool = false
+    @Published var followPermissionNotice: String?
 
     var isOverlayInteractive: Bool {
         isAdjustingPosition
@@ -230,6 +263,25 @@ final class AppState: ObservableObject {
             self.followInputSource = defaults.bool(forKey: Keys.followInputSource)
         } else {
             self.followInputSource = true
+        }
+
+        if let rawPosMode = defaults.string(forKey: Keys.positionMode),
+           let parsedPosMode = PositionMode(rawValue: rawPosMode) {
+            self.positionMode = parsedPosMode
+        } else {
+            self.positionMode = .fixed
+        }
+
+        if defaults.object(forKey: Keys.autoHideDelay) != nil {
+            self.autoHideDelay = min(max(defaults.double(forKey: Keys.autoHideDelay), 1.0), 15.0)
+        } else {
+            self.autoHideDelay = 4.0
+        }
+
+        if defaults.object(forKey: Keys.followVerticalOffset) != nil {
+            self.followVerticalOffset = min(max(defaults.double(forKey: Keys.followVerticalOffset), 40.0), 160.0)
+        } else {
+            self.followVerticalOffset = 60.0
         }
 
         if let savedIDs = defaults.stringArray(forKey: Keys.enabledInputSourceIDs) {

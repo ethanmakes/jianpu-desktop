@@ -1,5 +1,19 @@
 import Foundation
 
+public enum PositionMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case fixed
+    case follow
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .fixed: return "固定"
+        case .follow: return "跟随"
+        }
+    }
+}
+
 public enum DisplayMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case index
     case keyboard

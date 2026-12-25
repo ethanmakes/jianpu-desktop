@@ -5,11 +5,14 @@ struct SettingsView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var inputSourceManager: InputSourceManager
     var onRecordingStateChanged: (Bool) -> Void = { _ in }
+    var onOpenAccessibilitySettings: () -> Void = {}
+    var onRecheckAccessibility: () -> Void = {}
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 schemeSection
+                followModeSection
                 appearanceSection
                 hotkeySection
                 inputSourceSection
@@ -17,7 +20,7 @@ struct SettingsView: View {
             }
             .padding(20)
         }
-        .frame(width: 480, height: 620)
+        .frame(width: 480, height: 640)
     }
 
     private var schemeSection: some View {
@@ -66,6 +69,73 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 94)
+                }
+            }
+        }
+    }
+
+    private var followModeSection: some View {
+        SettingsGroupBox(title: "显示模式（固定 / 自动跟随）") {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("位置模式")
+                        .frame(width: 90, alignment: .leading)
+                    Picker("", selection: $appState.positionMode) {
+                        ForEach(PositionMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
+                if appState.positionMode == .follow {
+                    HStack {
+                        Text("停打消失")
+                            .frame(width: 90, alignment: .leading)
+                        Slider(value: $appState.autoHideDelay, in: 1.0...15.0, step: 0.5)
+                        Text(String(format: "%.1f 秒", appState.autoHideDelay))
+                            .font(.system(.body, design: .monospaced))
+                            .frame(width: 56, alignment: .trailing)
+                    }
+
+                    HStack {
+                        Text("向上偏移")
+                            .frame(width: 90, alignment: .leading)
+                        Slider(value: $appState.followVerticalOffset, in: 40.0...160.0, step: 5.0)
+                        Text("\(Int(round(appState.followVerticalOffset))) pt")
+                            .font(.system(.body, design: .monospaced))
+                            .frame(width: 56, alignment: .trailing)
+                    }
+
+                    Text("中文输入源打字时自动在输入框上方浮现（避开候选框），停打或切英文 ABC 后自动隐藏。按键监测仅判断打字节奏，不记录任何输入内容。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("固定模式：免辅助功能权限，按主快捷键在记忆位置显隐悬浮窗。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let notice = appState.followPermissionNotice {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(notice)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        HStack(spacing: 10) {
+                            Button("打开辅助功能设置") {
+                                onOpenAccessibilitySettings()
+                            }
+                            .controlSize(.small)
+                            Button("我已授权，重新检测") {
+                                onRecheckAccessibility()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
             }
         }
