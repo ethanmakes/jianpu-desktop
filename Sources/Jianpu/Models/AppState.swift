@@ -1,0 +1,221 @@
+import AppKit
+import Combine
+import JianpuCore
+import ServiceManagement
+
+@MainActor
+final class AppState: ObservableObject {
+    private enum Keys {
+        static let schemeID = "jianpu.schemeID"
+        static let sortMode = "jianpu.sortMode"
+        static let themeSelection = "jianpu.themeSelection"
+        static let opacity = "jianpu.opacity"
+        static let hotkeysEnabled = "jianpu.hotkeysEnabled"
+        static let mainHotKey = "jianpu.mainHotKey"
+        static let searchHotKey = "jianpu.searchHotKey"
+        static let hasCompletedOnboarding = "jianpu.hasCompletedOnboarding"
+        static let hasSavedOrigin = "jianpu.hasSavedOrigin"
+        static let originX = "jianpu.originX"
+        static let originY = "jianpu.originY"
+        static let followInputSource = "jianpu.followInputSource"
+        static let enabledInputSourceIDs = "jianpu.enabledInputSourceIDs"
+        static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
+    }
+
+    private let defaults: UserDefaults
+    let repository: SchemeRepository
+    let engine: ShuangpinEngine
+
+    @Published var schemeID: String {
+        didSet { defaults.set(schemeID, forKey: Keys.schemeID) }
+    }
+
+    @Published var sortMode: SortMode {
+        didSet { defaults.set(sortMode.rawValue, forKey: Keys.sortMode) }
+    }
+
+    @Published var themeSelection: ThemeSelection {
+        didSet { defaults.set(themeSelection.rawValue, forKey: Keys.themeSelection) }
+    }
+
+    @Published var opacity: Double {
+        didSet {
+            let clamped = min(max(opacity, 0.5), 1.0)
+            if clamped != opacity {
+                opacity = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.opacity)
+        }
+    }
+
+    @Published var hotkeysEnabled: Bool {
+        didSet { defaults.set(hotkeysEnabled, forKey: Keys.hotkeysEnabled) }
+    }
+
+    @Published var mainHotKey: HotKeyShortcut? {
+        didSet { saveHotKey(mainHotKey, forKey: Keys.mainHotKey) }
+    }
+
+    @Published var searchHotKey: HotKeyShortcut? {
+        didSet { saveHotKey(searchHotKey, forKey: Keys.searchHotKey) }
+    }
+
+    @Published var hasCompletedOnboarding: Bool {
+        didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
+    }
+
+    @Published var savedOrigin: CGPoint? {
+        didSet {
+            if let point = savedOrigin {
+                defaults.set(true, forKey: Keys.hasSavedOrigin)
+                defaults.set(Double(point.x), forKey: Keys.originX)
+                defaults.set(Double(point.y), forKey: Keys.originY)
+            } else {
+                defaults.set(false, forKey: Keys.hasSavedOrigin)
+            }
+        }
+    }
+
+    @Published var followInputSource: Bool {
+        didSet { defaults.set(followInputSource, forKey: Keys.followInputSource) }
+    }
+
+    @Published var enabledInputSourceIDs: Set<String> {
+        didSet {
+            defaults.set(Array(enabledInputSourceIDs).sorted(), forKey: Keys.enabledInputSourceIDs)
+            defaults.set(true, forKey: Keys.hasConfiguredInputSources)
+        }
+    }
+
+    var hasConfiguredInputSources: Bool {
+        defaults.bool(forKey: Keys.hasConfiguredInputSources)
+    }
+
+    // Runtime-only state
+    @Published var isOverlayVisible: Bool = false
+    @Published var isAdjustingPosition: Bool = false
+    @Published var isSettingsOpen: Bool = false
+    @Published var systemIsDark: Bool = false
+    @Published var launchAtLoginError: String?
+
+    var isOverlayInteractive: Bool {
+        isAdjustingPosition || isSettingsOpen
+    }
+
+    var currentScheme: AnyScheme {
+        repository.scheme(id: schemeID)
+    }
+
+    var resolvedTheme: ThemePalette {
+        ThemePalette.resolve(themeSelection, systemIsDark: systemIsDark)
+    }
+
+    var launchAtLogin: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        launchAtLoginError = nil
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            objectWillChange.send()
+        } catch {
+            launchAtLoginError = "设置开机自启失败：\(error.localizedDescription)"
+            objectWillChange.send()
+        }
+    }
+
+    init(
+        defaults: UserDefaults = .standard,
+        repository: SchemeRepository = .shared,
+        engine: ShuangpinEngine = .shared
+    ) {
+        self.defaults = defaults
+        self.repository = repository
+        self.engine = engine
+
+        self.schemeID = defaults.string(forKey: Keys.schemeID) ?? SchemeRepository.defaultSchemeID
+        if let rawSort = defaults.string(forKey: Keys.sortMode),
+           let parsedSort = SortMode(rawValue: rawSort) {
+            self.sortMode = parsedSort
+        } else {
+            self.sortMode = .dictionary
+        }
+
+        if let rawTheme = defaults.string(forKey: Keys.themeSelection),
+           let parsedTheme = ThemeSelection(rawValue: rawTheme) {
+            self.themeSelection = parsedTheme
+        } else {
+            self.themeSelection = .system
+        }
+
+        if defaults.object(forKey: Keys.opacity) != nil {
+            self.opacity = min(max(defaults.double(forKey: Keys.opacity), 0.5), 1.0)
+        } else {
+            self.opacity = 0.88
+        }
+
+        if defaults.object(forKey: Keys.hotkeysEnabled) != nil {
+            self.hotkeysEnabled = defaults.bool(forKey: Keys.hotkeysEnabled)
+        } else {
+            self.hotkeysEnabled = true
+        }
+
+        self.mainHotKey = Self.loadHotKey(from: defaults, forKey: Keys.mainHotKey)
+        self.searchHotKey = Self.loadHotKey(from: defaults, forKey: Keys.searchHotKey)
+        self.hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
+
+        if defaults.bool(forKey: Keys.hasSavedOrigin) {
+            self.savedOrigin = CGPoint(
+                x: defaults.double(forKey: Keys.originX),
+                y: defaults.double(forKey: Keys.originY)
+            )
+        } else {
+            self.savedOrigin = nil
+        }
+
+        if defaults.object(forKey: Keys.followInputSource) != nil {
+            self.followInputSource = defaults.bool(forKey: Keys.followInputSource)
+        } else {
+            self.followInputSource = true
+        }
+
+        if let savedIDs = defaults.stringArray(forKey: Keys.enabledInputSourceIDs) {
+            self.enabledInputSourceIDs = Set(savedIDs)
+        } else {
+            self.enabledInputSourceIDs = []
+        }
+
+        self.systemIsDark = Self.detectSystemDark()
+    }
+
+    func refreshSystemAppearance() {
+        let dark = Self.detectSystemDark()
+        if dark != systemIsDark {
+            systemIsDark = dark
+        }
+    }
+
+    private static func detectSystemDark() -> Bool {
+        let appearance = NSApp.effectiveAppearance
+        return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    private func saveHotKey(_ shortcut: HotKeyShortcut?, forKey key: String) {
+        if let shortcut, let data = try? JSONEncoder().encode(shortcut) {
+            defaults.set(data, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private static func loadHotKey(from defaults: UserDefaults, forKey key: String) -> HotKeyShortcut? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(HotKeyShortcut.self, from: data)
+    }
+}
