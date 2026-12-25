@@ -25,7 +25,9 @@ final class AppState: ObservableObject {
         static let enabledInputSourceIDs = "jianpu.enabledInputSourceIDs"
         static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
         static let positionMode = "jianpu.positionMode"
+        static let followStyle = "jianpu.followStyle"
         static let autoHideDelay = "jianpu.autoHideDelay"
+        static let proficientPauseDelay = "jianpu.proficientPauseDelay"
         static let followVerticalOffset = "jianpu.followVerticalOffset"
     }
 
@@ -125,7 +127,11 @@ final class AppState: ObservableObject {
         didSet { defaults.set(positionMode.rawValue, forKey: Keys.positionMode) }
     }
 
-    /// Idle timeout (seconds) before overlay auto-hides in follow mode (1.0...15.0, default 4.0)
+    @Published var followStyle: FollowStyle {
+        didSet { defaults.set(followStyle.rawValue, forKey: Keys.followStyle) }
+    }
+
+    /// Idle timeout (seconds) before overlay auto-hides in beginner follow mode (1.0...15.0, default 4.0)
     @Published var autoHideDelay: Double {
         didSet {
             let clamped = min(max(autoHideDelay, 1.0), 15.0)
@@ -134,6 +140,18 @@ final class AppState: ObservableObject {
                 return
             }
             defaults.set(clamped, forKey: Keys.autoHideDelay)
+        }
+    }
+
+    /// Stall pause threshold (seconds) before overlay appears in proficient follow mode (0.5...5.0, default 1.5)
+    @Published var proficientPauseDelay: Double {
+        didSet {
+            let clamped = min(max(proficientPauseDelay, 0.5), 5.0)
+            if clamped != proficientPauseDelay {
+                proficientPauseDelay = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.proficientPauseDelay)
         }
     }
 
@@ -272,10 +290,23 @@ final class AppState: ObservableObject {
             self.positionMode = .fixed
         }
 
+        if let rawStyle = defaults.string(forKey: Keys.followStyle),
+           let parsedStyle = FollowStyle(rawValue: rawStyle) {
+            self.followStyle = parsedStyle
+        } else {
+            self.followStyle = .beginner
+        }
+
         if defaults.object(forKey: Keys.autoHideDelay) != nil {
             self.autoHideDelay = min(max(defaults.double(forKey: Keys.autoHideDelay), 1.0), 15.0)
         } else {
             self.autoHideDelay = 4.0
+        }
+
+        if defaults.object(forKey: Keys.proficientPauseDelay) != nil {
+            self.proficientPauseDelay = min(max(defaults.double(forKey: Keys.proficientPauseDelay), 0.5), 5.0)
+        } else {
+            self.proficientPauseDelay = 1.5
         }
 
         if defaults.object(forKey: Keys.followVerticalOffset) != nil {

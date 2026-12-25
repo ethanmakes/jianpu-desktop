@@ -91,12 +91,35 @@ struct SettingsView: View {
 
                 if appState.positionMode == .follow {
                     HStack {
-                        Text("停打消失")
+                        Text("跟随风格")
                             .frame(width: 90, alignment: .leading)
-                        Slider(value: $appState.autoHideDelay, in: 1.0...15.0, step: 0.5)
-                        Text(String(format: "%.1f 秒", appState.autoHideDelay))
-                            .font(.system(.body, design: .monospaced))
-                            .frame(width: 56, alignment: .trailing)
+                        Picker("", selection: $appState.followStyle) {
+                            ForEach(FollowStyle.allCases) { style in
+                                Text(style.label).tag(style)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
+
+                    if appState.followStyle == .beginner {
+                        HStack {
+                            Text("停打消失")
+                                .frame(width: 90, alignment: .leading)
+                            Slider(value: $appState.autoHideDelay, in: 1.0...15.0, step: 0.5)
+                            Text(String(format: "%.1f 秒", appState.autoHideDelay))
+                                .font(.system(.body, design: .monospaced))
+                                .frame(width: 56, alignment: .trailing)
+                        }
+                    } else {
+                        HStack {
+                            Text("停顿触发")
+                                .frame(width: 90, alignment: .leading)
+                            Slider(value: $appState.proficientPauseDelay, in: 0.5...5.0, step: 0.1)
+                            Text(String(format: "%.1f 秒", appState.proficientPauseDelay))
+                                .font(.system(.body, design: .monospaced))
+                                .frame(width: 56, alignment: .trailing)
+                        }
                     }
 
                     HStack {
@@ -108,9 +131,13 @@ struct SettingsView: View {
                             .frame(width: 56, alignment: .trailing)
                     }
 
-                    Text("中文输入源打字时自动在输入框上方浮现（避开候选框），停打或切英文 ABC 后自动隐藏。按键监测仅判断打字节奏，不记录任何输入内容。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        appState.followStyle == .beginner
+                            ? "新手模式：中文输入一打字就出现，停打超过设定时长或切英文 ABC 后自动隐藏。"
+                            : "熟练模式：平时不打扰，打字中途停顿超过阈值才出现救场，恢复打字或上屏后自动消失。"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 } else {
                     Text("固定模式：免辅助功能权限，按主快捷键在记忆位置显隐悬浮窗。")
                         .font(.caption)

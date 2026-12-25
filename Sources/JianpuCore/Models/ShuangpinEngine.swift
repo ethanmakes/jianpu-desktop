@@ -14,6 +14,20 @@ public enum PositionMode: String, Codable, CaseIterable, Sendable, Identifiable 
     }
 }
 
+public enum FollowStyle: String, Codable, CaseIterable, Sendable, Identifiable {
+    case beginner
+    case proficient
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .beginner: return "新手模式"
+        case .proficient: return "熟练模式"
+        }
+    }
+}
+
 public enum DisplayMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case index
     case keyboard
