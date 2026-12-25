@@ -126,6 +126,24 @@ final class JianpuCoreTests: XCTestCase {
         XCTAssertEqual(ThemePalette.midnight.bgHex, 0x182740)
         XCTAssertEqual(ThemePalette.basalt.accentHex, 0xB7D77D)
         XCTAssertEqual(ThemePalette.pineink.accentHex, 0xD4A36A)
+
+        let charcoal = ThemePalette.resolve(.charcoalOrange, systemIsDark: false)
+        XCTAssertEqual(charcoal.bgHex, 0x1C1C1E)
+        XCTAssertEqual(charcoal.panelHex, 0x2C2C2E)
+        XCTAssertEqual(charcoal.textHex, 0xFFFFFF)
+        XCTAssertEqual(charcoal.accentHex, 0xFF9F0A)
+    }
+
+    func testKeyboardLayoutFinalsAndSpecialInitials() {
+        let flypy = repo.shuangpinSchemes.first { $0.id == "flypy" }!
+        let keyFinals = engine.keyFinals(for: flypy)
+        let specialByKey = engine.specialInitialByKey(for: flypy)
+
+        XCTAssertEqual(ShuangpinEngine.keyRows.flatMap { $0 }.count, 27)
+        XCTAssertEqual(specialByKey["v"], "zh")
+        XCTAssertEqual(specialByKey["i"], "ch")
+        XCTAssertEqual(specialByKey["u"], "sh")
+        XCTAssertEqual(keyFinals["l"]?.map(\.id), ["iang", "uang"])
     }
 
     func testHotKeyShortcutDisplayAndCodable() throws {

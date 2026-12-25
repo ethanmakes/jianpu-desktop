@@ -169,8 +169,8 @@ private struct ShuangpinIndexView: View {
                     ForEach(specials) { item in
                         HStack(spacing: 4) {
                             Text(item.initial)
-                                .font(.system(size: 13, weight: .medium, design: .monospaced))
-                                .foregroundStyle(theme.textColor)
+                                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(theme.accentColor)
                             Text("→")
                                 .font(.system(size: 11))
                                 .foregroundStyle(theme.secondaryTextColor)
@@ -342,8 +342,8 @@ private struct ShuangpinKeyboardView: View {
                     ForEach(specials) { item in
                         HStack(spacing: 4) {
                             Text(item.initial)
-                                .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(theme.textColor)
+                                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(theme.accentColor)
                             Text("→")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(theme.secondaryTextColor)

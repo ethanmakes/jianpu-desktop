@@ -9,6 +9,7 @@ public enum ThemeSelection: String, Codable, CaseIterable, Sendable, Identifiabl
     case basalt
     case pineink
     case glass
+    case charcoalOrange
 
     public var id: String { rawValue }
 
@@ -22,6 +23,7 @@ public enum ThemeSelection: String, Codable, CaseIterable, Sendable, Identifiabl
         case .basalt: return "玄石（深）"
         case .pineink: return "松烟（深）"
         case .glass: return "玻璃"
+        case .charcoalOrange: return "炭橙（高对比）"
         }
     }
 }
@@ -160,6 +162,19 @@ public struct ThemePalette: Sendable, Equatable {
         accentHoverHex: 0x007AFF
     )
 
+    public static let charcoalOrange = ThemePalette(
+        id: "charcoalOrange",
+        name: "炭橙",
+        tone: .dark,
+        isGlass: false,
+        bgHex: 0x1C1C1E,
+        panelHex: 0x2C2C2E,
+        textHex: 0xFFFFFF,
+        titleHex: 0xFFFFFF,
+        accentHex: 0xFF9F0A,
+        accentHoverHex: 0xFFB340
+    )
+
     public static func resolve(_ selection: ThemeSelection, systemIsDark: Bool) -> ThemePalette {
         switch selection {
         case .system:
@@ -171,6 +186,7 @@ public struct ThemePalette: Sendable, Equatable {
         case .basalt: return .basalt
         case .pineink: return .pineink
         case .glass: return .glass
+        case .charcoalOrange: return .charcoalOrange
         }
     }
 }
