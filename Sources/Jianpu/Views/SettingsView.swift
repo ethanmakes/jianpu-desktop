@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var inputSourceManager: InputSourceManager
     var onRecordingStateChanged: (Bool) -> Void = { _ in }
 
     var body: some View {
@@ -16,7 +17,7 @@ struct SettingsView: View {
             }
             .padding(20)
         }
-        .frame(width: 480, height: 580)
+        .frame(width: 480, height: 620)
     }
 
     private var schemeSection: some View {
@@ -130,8 +131,60 @@ struct SettingsView: View {
 
     private var inputSourceSection: some View {
         SettingsGroupBox(title: "输入法联动") {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 Toggle("随输入法自动显隐（切英文 ABC 自动隐藏，切回中文恢复）", isOn: $appState.followInputSource)
+
+                if appState.followInputSource {
+                    Divider()
+
+                    HStack {
+                        Text("在以下输入源下显示悬浮窗：")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("刷新列表") {
+                            inputSourceManager.refreshAvailableSources()
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                    }
+
+                    if inputSourceManager.availableSources.isEmpty {
+                        Text("未检测到可用的键盘输入源。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(inputSourceManager.availableSources) { source in
+                                Toggle(isOn: Binding(
+                                    get: { appState.enabledInputSourceIDs.contains(source.id) },
+                                    set: { isOn in
+                                        var updated = appState.enabledInputSourceIDs
+                                        if isOn {
+                                            updated.insert(source.id)
+                                        } else {
+                                            updated.remove(source.id)
+                                        }
+                                        appState.enabledInputSourceIDs = updated
+                                    }
+                                )) {
+                                    HStack(spacing: 6) {
+                                        Text(source.name)
+                                            .font(.system(size: 12.5))
+                                        if source.id == inputSourceManager.currentSourceID {
+                                            Text("当前")
+                                                .font(.system(size: 10, weight: .medium))
+                                                .foregroundStyle(.secondary)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1)
+                                                .background(Color.secondary.opacity(0.14), in: Capsule())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

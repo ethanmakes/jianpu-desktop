@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appState: AppState!
     private var overlayController: OverlayPanelController!
     private var statusBarController: StatusBarController!
+    private var inputSourceManager: InputSourceManager!
     private var settingsController: SettingsWindowController!
     private var hotKeyManager: HotKeyManager!
     private var onboardingController: OnboardingWindowController!
@@ -16,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.appState = state
         self.overlayController = OverlayPanelController(appState: state)
         self.statusBarController = StatusBarController(appState: state)
+        self.inputSourceManager = InputSourceManager(appState: state)
         self.hotKeyManager = HotKeyManager(appState: state)
 
         let suspendHandler: (Bool) -> Void = { [weak hotKeyManager] suspended in
@@ -24,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.settingsController = SettingsWindowController(
             appState: state,
+            inputSourceManager: inputSourceManager,
             onRecordingStateChanged: suspendHandler
         )
         self.onboardingController = OnboardingWindowController(
@@ -31,15 +34,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onRecordingStateChanged: suspendHandler
         )
 
-        hotKeyManager.onMainHotKey = { [weak state] in
-            state?.isOverlayVisible.toggle()
+        hotKeyManager.onMainHotKey = { [weak inputSourceManager] in
+            inputSourceManager?.userDidManuallyToggleOverlay()
         }
         hotKeyManager.onSearchHotKey = { [weak self] in
             self?.settingsController.show()
         }
 
-        statusBarController.onToggleOverlay = { [weak state] in
-            state?.isOverlayVisible.toggle()
+        statusBarController.onToggleOverlay = { [weak inputSourceManager] in
+            inputSourceManager?.userDidManuallyToggleOverlay()
         }
         statusBarController.onOpenSearch = { [weak self] in
             self?.settingsController.show()
