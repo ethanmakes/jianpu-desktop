@@ -170,7 +170,7 @@ private struct ShuangpinIndexView: View {
 
     private var cardFill: Color {
         if theme.isGlass {
-            return Color.primary.opacity(0.05)
+            return Color.primary.opacity(0.05 * bgOpacity)
         }
         return theme.panelColor.opacity(bgOpacity * 0.72)
     }
@@ -304,7 +304,7 @@ private struct WubiChartView: View {
 
     private var cardFill: Color {
         if theme.isGlass {
-            return Color.primary.opacity(0.05)
+            return Color.primary.opacity(0.05 * bgOpacity)
         }
         return theme.panelColor.opacity(bgOpacity * 0.72)
     }

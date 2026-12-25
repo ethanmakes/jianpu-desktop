@@ -76,7 +76,7 @@ struct SettingsView: View {
                 HStack {
                     Text("背景透明度")
                         .frame(width: 90, alignment: .leading)
-                    Slider(value: $appState.opacity, in: 0.5...1.0, step: 0.01)
+                    Slider(value: $appState.opacity, in: 0.1...1.0, step: 0.01)
                     Text("\(Int(round(appState.opacity * 100)))%")
                         .font(.system(.body, design: .monospaced))
                         .frame(width: 44, alignment: .trailing)

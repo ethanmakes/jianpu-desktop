@@ -41,7 +41,7 @@ final class AppState: ObservableObject {
 
     @Published var opacity: Double {
         didSet {
-            let clamped = min(max(opacity, 0.5), 1.0)
+            let clamped = min(max(opacity, 0.1), 1.0)
             if clamped != opacity {
                 opacity = clamped
                 return
@@ -160,7 +160,7 @@ final class AppState: ObservableObject {
         }
 
         if defaults.object(forKey: Keys.opacity) != nil {
-            self.opacity = min(max(defaults.double(forKey: Keys.opacity), 0.5), 1.0)
+            self.opacity = min(max(defaults.double(forKey: Keys.opacity), 0.1), 1.0)
         } else {
             self.opacity = 0.88
         }
