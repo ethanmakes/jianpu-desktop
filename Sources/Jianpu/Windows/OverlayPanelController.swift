@@ -228,7 +228,11 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func showPanel() {
         isAnimatingOut = false
-        applyFrameForCurrentMode()
+        if appState.positionMode == .follow && !appState.isSettingsOpen && !appState.isAdjustingPosition {
+            applyFollowPositionFrame()
+        } else {
+            applyFrameForCurrentMode()
+        }
         syncBackdrop()
         syncInteractivity()
 
@@ -241,6 +245,28 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1.0
         }
+    }
+
+    private func applyFollowPositionFrame() {
+        isUpdatingFrame = true
+        defer { isUpdatingFrame = false }
+
+        let baseSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
+        let size: NSSize
+        if !appState.currentScheme.isWubi, let saved = appState.savedFrame(for: appState.displayMode) {
+            size = NSSize(
+                width: max(baseSize.width, saved.size.width),
+                height: max(baseSize.height, saved.size.height)
+            )
+        } else {
+            size = baseSize
+        }
+
+        let located = FollowPositionLocator.locateOverlayOrigin(
+            panelSize: size,
+            verticalOffset: CGFloat(appState.followVerticalOffset)
+        )
+        panel.setFrame(NSRect(origin: located.origin, size: size), display: true)
     }
 
     private func hidePanel() {
@@ -262,6 +288,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard panel.isVisible, !isUpdatingFrame else { return }
+        // Do not overwrite saved fixed-mode position when repositioning automatically in follow mode
+        guard appState.positionMode == .fixed || appState.isAdjustingPosition else { return }
         if appState.currentScheme.isWubi {
             appState.savedOrigin = panel.frame.origin
         } else {

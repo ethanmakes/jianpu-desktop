@@ -20,6 +20,8 @@ final class InputSourceManager: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
 
+    var onInputSourceChanged: ((Bool) -> Void)?
+
     init(appState: AppState) {
         self.appState = appState
         refreshAvailableSources()
@@ -139,13 +141,28 @@ final class InputSourceManager: ObservableObject {
         observers = [selectedObs, enabledObs]
     }
 
+    func isCurrentInputSourceAllowed() -> Bool {
+        let current = Self.currentInputSourceID() ?? currentSourceID
+        return isInputSourceAllowed(current)
+    }
+
     private func evaluateCurrentInputSource() {
         let newID = Self.currentInputSourceID() ?? ""
         currentSourceID = newID
 
-        guard appState.followInputSource, !isSuppressedForSearch else { return }
+        guard !isSuppressedForSearch else { return }
 
         let allowed = isInputSourceAllowed(newID)
+        onInputSourceChanged?(allowed)
+
+        // In follow mode, TypingFollowController owns auto-hide on ABC and re-showing only on next typing
+        if appState.positionMode == .follow {
+            wasHiddenByInputSource = false
+            return
+        }
+
+        guard appState.followInputSource else { return }
+
         if !allowed {
             if appState.isOverlayVisible {
                 wasHiddenByInputSource = true

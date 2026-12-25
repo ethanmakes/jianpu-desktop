@@ -58,6 +58,8 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
     private var previousInputSource: TISInputSource?
     private var cancellables = Set<AnyCancellable>()
 
+    var onVisibilityChanged: ((Bool) -> Void)?
+
     private static let panelSize = NSSize(width: 440, height: 156)
 
     init(appState: AppState, inputSourceManager: InputSourceManager) {
@@ -160,6 +162,7 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
         syncBackdrop()
 
         isOpen = true
+        onVisibilityChanged?(true)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
 
@@ -173,6 +176,7 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
     func closeAndRestore() {
         guard isOpen else { return }
         isOpen = false
+        onVisibilityChanged?(false)
 
         // Never call NSApp.hide(nil) — that would hide the floating overlay panel too!
         panel.orderOut(nil)

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayController: OverlayPanelController!
     private var statusBarController: StatusBarController!
     private var inputSourceManager: InputSourceManager!
+    private var typingFollowController: TypingFollowController!
     private var searchController: SearchWindowController!
     private var settingsController: SettingsWindowController!
     private var hotKeyManager: HotKeyManager!
@@ -19,29 +20,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.overlayController = OverlayPanelController(appState: state)
         self.statusBarController = StatusBarController(appState: state)
         self.inputSourceManager = InputSourceManager(appState: state)
+        self.typingFollowController = TypingFollowController(appState: state)
         self.searchController = SearchWindowController(
             appState: state,
             inputSourceManager: inputSourceManager
         )
         self.hotKeyManager = HotKeyManager(appState: state)
 
-        let suspendHandler: (Bool) -> Void = { [weak hotKeyManager] suspended in
+        let suspendHandler: (Bool) -> Void = { [weak hotKeyManager, weak typingFollowController] suspended in
             hotKeyManager?.setSuspendedForRecording(suspended)
+            typingFollowController?.setPaused(suspended)
         }
 
         self.settingsController = SettingsWindowController(
             appState: state,
             inputSourceManager: inputSourceManager,
-            onRecordingStateChanged: suspendHandler
+            onRecordingStateChanged: suspendHandler,
+            onOpenAccessibilitySettings: {
+                FollowPositionLocator.openAccessibilitySettings()
+            },
+            onRecheckAccessibility: { [weak typingFollowController] in
+                typingFollowController?.recheckAccessibilityPermission()
+            }
         )
         self.onboardingController = OnboardingWindowController(
             appState: state,
             onRecordingStateChanged: suspendHandler
         )
 
-        hotKeyManager.onMainHotKey = { [weak inputSourceManager] in
+        // Wire typing follow controller
+        typingFollowController.isInputSourceAllowed = { [weak inputSourceManager] in
+            inputSourceManager?.isCurrentInputSourceAllowed() ?? true
+        }
+        typingFollowController.onAutoShow = { [weak state] in
+            state?.isOverlayVisible = true
+        }
+        typingFollowController.onAutoHide = { [weak state] in
+            state?.isOverlayVisible = false
+        }
+
+        inputSourceManager.onInputSourceChanged = { [weak typingFollowController] allowed in
+            typingFollowController?.handleInputSourceChanged(isAllowed: allowed)
+        }
+
+        searchController.onVisibilityChanged = { [weak typingFollowController] isSearchOpen in
+            typingFollowController?.setPaused(isSearchOpen)
+        }
+
+        let manualToggleHandler: () -> Void = { [weak state, weak inputSourceManager, weak typingFollowController] in
+            guard let state else { return }
+            let willBecomeVisible = !state.isOverlayVisible
+            typingFollowController?.handleManualToggle(willBecomeVisible: willBecomeVisible)
             inputSourceManager?.userDidManuallyToggleOverlay()
         }
+
+        hotKeyManager.onMainHotKey = manualToggleHandler
         hotKeyManager.onSearchHotKey = { [weak searchController] in
             searchController?.toggle()
         }
@@ -53,9 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        statusBarController.onToggleOverlay = { [weak inputSourceManager] in
-            inputSourceManager?.userDidManuallyToggleOverlay()
-        }
+        statusBarController.onToggleOverlay = manualToggleHandler
         statusBarController.onOpenSearch = { [weak searchController] in
             searchController?.open()
         }
