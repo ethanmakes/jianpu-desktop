@@ -70,6 +70,7 @@ struct OverlayContentView: View {
                 }
             }
             .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -181,7 +182,7 @@ private struct IndexGroupCard: View {
     let cardFill: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(group.info.title)
                     .font(.system(size: 11, weight: .bold))
@@ -191,7 +192,7 @@ private struct IndexGroupCard: View {
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(theme.secondaryTextColor)
             }
-            .padding(.bottom, 2)
+            .padding(.bottom, 1)
 
             ForEach(group.rows) { row in
                 HStack(spacing: 4) {
@@ -218,11 +219,11 @@ private struct IndexGroupCard: View {
                         .foregroundStyle(theme.accentColor)
                         .frame(minWidth: 16, alignment: .trailing)
                 }
-                .frame(height: 19)
+                .frame(height: 18)
             }
         }
         .padding(.horizontal, 9)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .background(cardFill)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(

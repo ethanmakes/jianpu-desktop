@@ -90,8 +90,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var isAnimatingOut = false
 
-    private static let shuangpinSize = NSSize(width: 580, height: 392)
-    private static let wubiSize = NSSize(width: 650, height: 420)
+    private static let shuangpinSize = NSSize(width: 600, height: 420)
+    private static let wubiSize = NSSize(width: 650, height: 424)
 
     init(appState: AppState) {
         self.appState = appState
@@ -162,7 +162,14 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func applySizeForCurrentScheme(preserveTopLeft: Bool) {
-        let targetSize = appState.currentScheme.isWubi ? Self.wubiSize : Self.shuangpinSize
+        let baseSize = appState.currentScheme.isWubi ? Self.wubiSize : Self.shuangpinSize
+        containerView.hostingView.invalidateIntrinsicContentSize()
+        containerView.hostingView.layoutSubtreeIfNeeded()
+        let fitting = containerView.hostingView.fittingSize
+        let targetSize = NSSize(
+            width: max(baseSize.width, ceil(fitting.width)),
+            height: max(baseSize.height, ceil(fitting.height))
+        )
         var frame = panel.frame
         if preserveTopLeft {
             let oldTop = frame.maxY
