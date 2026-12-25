@@ -55,7 +55,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
 
         appState.isSettingsOpen = true
-        appState.isAdjustingPosition = true
+        if appState.positionMode == .fixed {
+            appState.isAdjustingPosition = true
+        }
         onWillOpen?()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)

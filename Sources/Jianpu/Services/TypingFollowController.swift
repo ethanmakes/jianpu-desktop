@@ -115,6 +115,9 @@ final class TypingFollowController {
                 return
             }
             appState.followPermissionNotice = nil
+            if appState.isAdjustingPosition {
+                appState.isAdjustingPosition = false
+            }
             resetSessionTimers()
             startMonitoring()
         }
@@ -210,7 +213,6 @@ final class TypingFollowController {
         guard appState.positionMode == .follow,
               !isPaused,
               !appState.isAdjustingPosition,
-              !appState.isSettingsOpen,
               !hasCommandModifier else {
             return
         }
@@ -324,7 +326,6 @@ final class TypingFollowController {
                    self.appState.followStyle == .beginner,
                    !self.isPaused,
                    !self.appState.isAdjustingPosition,
-                   !self.appState.isSettingsOpen,
                    self.appState.isOverlayVisible {
                     self.onAutoHide?()
                 }
@@ -349,7 +350,6 @@ final class TypingFollowController {
                       !self.isPaused,
                       !self.isManuallyHiddenInSession,
                       !self.appState.isAdjustingPosition,
-                      !self.appState.isSettingsOpen,
                       self.isInputSourceAllowed?() == true,
                       !self.appState.isOverlayVisible else {
                     return

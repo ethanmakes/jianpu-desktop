@@ -228,7 +228,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func showPanel() {
         isAnimatingOut = false
-        if appState.positionMode == .follow && !appState.isSettingsOpen && !appState.isAdjustingPosition {
+        if appState.positionMode == .follow && !appState.isAdjustingPosition {
             applyFollowPositionFrame()
         } else {
             applyFrameForCurrentMode()
