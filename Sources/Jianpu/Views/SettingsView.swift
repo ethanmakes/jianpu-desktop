@@ -4,7 +4,6 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var inputSourceManager: InputSourceManager
-    var onRecordingStateChanged: (Bool) -> Void = { _ in }
     var onOpenAccessibilitySettings: () -> Void = {}
     var onRecheckAccessibility: () -> Void = {}
 
@@ -209,11 +208,12 @@ struct SettingsView: View {
                         .frame(width: 90, alignment: .leading)
                         .padding(.top, 5)
                     HotKeyRecorderView(
+                        slot: .main,
+                        activeSlot: $appState.activeRecordingSlot,
                         shortcut: $appState.mainHotKey,
                         placeholder: "点击录制主快捷键",
                         conflictingShortcuts: [appState.searchHotKey, appState.adjustPositionHotKey].compactMap { $0 },
-                        allowClear: true,
-                        onRecordingStateChanged: onRecordingStateChanged
+                        allowClear: true
                     )
                     Spacer(minLength: 0)
                 }
@@ -223,11 +223,12 @@ struct SettingsView: View {
                         .frame(width: 90, alignment: .leading)
                         .padding(.top, 5)
                     HotKeyRecorderView(
+                        slot: .search,
+                        activeSlot: $appState.activeRecordingSlot,
                         shortcut: $appState.searchHotKey,
                         placeholder: "选填，点击录制",
                         conflictingShortcuts: [appState.mainHotKey, appState.adjustPositionHotKey].compactMap { $0 },
-                        allowClear: true,
-                        onRecordingStateChanged: onRecordingStateChanged
+                        allowClear: true
                     )
                     Spacer(minLength: 0)
                 }
@@ -237,11 +238,12 @@ struct SettingsView: View {
                         .frame(width: 90, alignment: .leading)
                         .padding(.top, 5)
                     HotKeyRecorderView(
+                        slot: .adjustPosition,
+                        activeSlot: $appState.activeRecordingSlot,
                         shortcut: $appState.adjustPositionHotKey,
                         placeholder: "选填，按一下拖动再按穿透",
                         conflictingShortcuts: [appState.mainHotKey, appState.searchHotKey].compactMap { $0 },
-                        allowClear: true,
-                        onRecordingStateChanged: onRecordingStateChanged
+                        allowClear: true
                     )
                     Spacer(minLength: 0)
                 }

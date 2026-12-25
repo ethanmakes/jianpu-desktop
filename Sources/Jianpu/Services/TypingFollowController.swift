@@ -13,7 +13,9 @@ final class TypingFollowController {
     private var stallTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
-    private var isPaused = false
+    private var isRecordingHotKey = false
+    private var isSearchOpen = false
+    private var isPaused: Bool { isRecordingHotKey || isSearchOpen }
     private var isManuallyHiddenInSession = false
     private var wasAutoShownInProficientMode = false
     private var lastKeystrokeDate: Date?
@@ -99,6 +101,14 @@ final class TypingFollowController {
                 self.resetStallTimer()
             }
             .store(in: &cancellables)
+
+        appState.$activeRecordingSlot
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak self] isRecording in
+                self?.setRecordingHotKey(isRecording)
+            }
+            .store(in: &cancellables)
     }
 
     private func handlePositionModeChange(_ mode: PositionMode) {
@@ -142,9 +152,17 @@ final class TypingFollowController {
         }
     }
 
-    func setPaused(_ paused: Bool) {
-        isPaused = paused
-        if paused {
+    func setRecordingHotKey(_ recording: Bool) {
+        isRecordingHotKey = recording
+        if isPaused {
+            cancelIdleTimer()
+            cancelStallTimer()
+        }
+    }
+
+    func setSearchOpen(_ open: Bool) {
+        isSearchOpen = open
+        if isPaused {
             cancelIdleTimer()
             cancelStallTimer()
         }

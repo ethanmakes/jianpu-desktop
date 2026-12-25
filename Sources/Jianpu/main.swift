@@ -27,15 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.hotKeyManager = HotKeyManager(appState: state)
 
-        let suspendHandler: (Bool) -> Void = { [weak hotKeyManager, weak typingFollowController] suspended in
-            hotKeyManager?.setSuspendedForRecording(suspended)
-            typingFollowController?.setPaused(suspended)
-        }
-
         self.settingsController = SettingsWindowController(
             appState: state,
             inputSourceManager: inputSourceManager,
-            onRecordingStateChanged: suspendHandler,
             onOpenAccessibilitySettings: {
                 FollowPositionLocator.openAccessibilitySettings()
             },
@@ -43,10 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 typingFollowController?.recheckAccessibilityPermission()
             }
         )
-        self.onboardingController = OnboardingWindowController(
-            appState: state,
-            onRecordingStateChanged: suspendHandler
-        )
+        self.onboardingController = OnboardingWindowController(appState: state)
 
         // Wire typing follow controller
         typingFollowController.isInputSourceAllowed = { [weak inputSourceManager] in
@@ -64,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         searchController.onVisibilityChanged = { [weak typingFollowController] isSearchOpen in
-            typingFollowController?.setPaused(isSearchOpen)
+            typingFollowController?.setSearchOpen(isSearchOpen)
         }
 
         let manualToggleHandler: () -> Void = { [weak state, weak inputSourceManager, weak typingFollowController] in

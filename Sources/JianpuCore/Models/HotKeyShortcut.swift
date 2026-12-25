@@ -1,6 +1,12 @@
 import AppKit
 import Foundation
 
+public enum HotKeySlot: String, Sendable, Equatable {
+    case main
+    case search
+    case adjustPosition
+}
+
 /// Represents a global keyboard shortcut stored with virtual keyCode and Carbon modifier flags.
 public struct HotKeyShortcut: Codable, Equatable, Hashable, Sendable {
     public static let carbonCmdKey: UInt32 = 0x0100     // cmdKey

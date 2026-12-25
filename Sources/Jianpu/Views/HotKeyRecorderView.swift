@@ -2,25 +2,50 @@ import AppKit
 import JianpuCore
 import SwiftUI
 
+private struct RecorderAnchorNSView: NSViewRepresentable {
+    let onMount: (NSView) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            onMount(view)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async {
+            onMount(nsView)
+        }
+    }
+}
+
 struct HotKeyRecorderView: View {
+    let slot: HotKeySlot
+    @Binding var activeSlot: HotKeySlot?
     @Binding var shortcut: HotKeyShortcut?
     var placeholder: String = "点击录制快捷键"
     var conflictingShortcuts: [HotKeyShortcut] = []
     var allowClear: Bool = true
-    var onRecordingStateChanged: ((Bool) -> Void)? = nil
 
-    @State private var isRecording = false
     @State private var errorHint: String?
-    @State private var monitor: Any?
+    @State private var keyMonitor: Any?
+    @State private var mouseMonitor: Any?
+    @State private var anchorView: NSView?
+
+    private var isRecording: Bool {
+        activeSlot == slot
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Button {
                     if isRecording {
-                        stopRecording()
+                        activeSlot = nil
                     } else {
-                        startRecording()
+                        errorHint = nil
+                        activeSlot = slot
                     }
                 } label: {
                     HStack(spacing: 6) {
@@ -46,6 +71,11 @@ struct HotKeyRecorderView: View {
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(isRecording ? Color.accentColor.opacity(0.12) : Color(nsColor: .textBackgroundColor))
+                    )
+                    .background(
+                        RecorderAnchorNSView { view in
+                            anchorView = view
+                        }
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -76,20 +106,36 @@ struct HotKeyRecorderView: View {
                     .foregroundStyle(.red)
             }
         }
+        .onChange(of: isRecording) { _, nowRecording in
+            if nowRecording {
+                installMonitors()
+            } else {
+                removeMonitors()
+            }
+        }
+        .onAppear {
+            if isRecording {
+                installMonitors()
+            }
+        }
         .onDisappear {
-            stopRecording()
+            removeMonitors()
+            if activeSlot == slot {
+                activeSlot = nil
+            }
         }
     }
 
-    private func startRecording() {
-        errorHint = nil
-        isRecording = true
-        onRecordingStateChanged?(true)
+    private func installMonitors() {
+        removeMonitors()
 
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard activeSlot == slot else { return event }
+
             // Esc cancels recording
             if event.keyCode == 53 && event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
-                stopRecording()
+                errorHint = nil
+                activeSlot = nil
                 return nil
             }
 
@@ -110,19 +156,35 @@ struct HotKeyRecorderView: View {
 
             shortcut = candidate
             errorHint = nil
-            stopRecording()
+            activeSlot = nil
             return nil
+        }
+
+        // Clicking outside this recorder cancels recording while letting the click pass through
+        // (so clicking another recorder seamlessly switches activeSlot to the new one).
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            guard activeSlot == slot else { return event }
+            if let view = anchorView,
+               event.window === view.window {
+                let localPoint = view.convert(event.locationInWindow, from: nil)
+                if view.bounds.contains(localPoint) {
+                    return event
+                }
+            }
+            errorHint = nil
+            activeSlot = nil
+            return event
         }
     }
 
-    private func stopRecording() {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
-            self.monitor = nil
+    private func removeMonitors() {
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+            self.keyMonitor = nil
         }
-        if isRecording {
-            isRecording = false
-            onRecordingStateChanged?(false)
+        if let mouseMonitor {
+            NSEvent.removeMonitor(mouseMonitor)
+            self.mouseMonitor = nil
         }
     }
 

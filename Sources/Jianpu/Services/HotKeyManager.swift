@@ -50,6 +50,14 @@ final class HotKeyManager {
                 self?.reregisterAll()
             }
             .store(in: &cancellables)
+
+        appState.$activeRecordingSlot
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak self] isRecording in
+                self?.setSuspendedForRecording(isRecording)
+            }
+            .store(in: &cancellables)
     }
 
     private func installHandler() {

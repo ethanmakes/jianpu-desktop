@@ -4,12 +4,10 @@ import SwiftUI
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private let appState: AppState
-    private let onRecordingStateChanged: (Bool) -> Void
     private var window: NSWindow?
 
-    init(appState: AppState, onRecordingStateChanged: @escaping (Bool) -> Void) {
+    init(appState: AppState) {
         self.appState = appState
-        self.onRecordingStateChanged = onRecordingStateChanged
         super.init()
     }
 
@@ -17,8 +15,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let view = OnboardingView(
                 appState: appState,
-                onRecordingStateChanged: onRecordingStateChanged,
                 onComplete: { [weak self] in
+                    self?.appState.activeRecordingSlot = nil
                     self?.appState.hasCompletedOnboarding = true
                     self?.window?.close()
                 }
@@ -39,13 +37,12 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        onRecordingStateChanged(false)
+        appState.activeRecordingSlot = nil
     }
 }
 
 private struct OnboardingView: View {
     @ObservedObject var appState: AppState
-    let onRecordingStateChanged: (Bool) -> Void
     let onComplete: () -> Void
 
     var body: some View {
@@ -72,11 +69,12 @@ private struct OnboardingView: View {
                     }
                     Spacer()
                     HotKeyRecorderView(
+                        slot: .main,
+                        activeSlot: $appState.activeRecordingSlot,
                         shortcut: $appState.mainHotKey,
                         placeholder: "点击录制主快捷键",
                         conflictingShortcuts: [appState.searchHotKey, appState.adjustPositionHotKey].compactMap { $0 },
-                        allowClear: false,
-                        onRecordingStateChanged: onRecordingStateChanged
+                        allowClear: false
                     )
                 }
 
@@ -90,11 +88,12 @@ private struct OnboardingView: View {
                     }
                     Spacer()
                     HotKeyRecorderView(
+                        slot: .search,
+                        activeSlot: $appState.activeRecordingSlot,
                         shortcut: $appState.searchHotKey,
                         placeholder: "选填，点击录制",
                         conflictingShortcuts: [appState.mainHotKey, appState.adjustPositionHotKey].compactMap { $0 },
-                        allowClear: true,
-                        onRecordingStateChanged: onRecordingStateChanged
+                        allowClear: true
                     )
                 }
             }

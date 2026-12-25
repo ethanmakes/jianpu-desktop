@@ -186,6 +186,7 @@ final class AppState: ObservableObject {
     @Published var launchAtLoginError: String?
     @Published var accessibilityAuthorized: Bool = false
     @Published var followPermissionNotice: String?
+    @Published var activeRecordingSlot: HotKeySlot? = nil
 
     var isOverlayInteractive: Bool {
         isAdjustingPosition

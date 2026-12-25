@@ -5,7 +5,6 @@ import SwiftUI
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let appState: AppState
     private let inputSourceManager: InputSourceManager
-    private let onRecordingStateChanged: (Bool) -> Void
     private let onOpenAccessibilitySettings: () -> Void
     private let onRecheckAccessibility: () -> Void
     private var window: NSWindow?
@@ -16,13 +15,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     init(
         appState: AppState,
         inputSourceManager: InputSourceManager,
-        onRecordingStateChanged: @escaping (Bool) -> Void = { _ in },
         onOpenAccessibilitySettings: @escaping () -> Void = {},
         onRecheckAccessibility: @escaping () -> Void = {}
     ) {
         self.appState = appState
         self.inputSourceManager = inputSourceManager
-        self.onRecordingStateChanged = onRecordingStateChanged
         self.onOpenAccessibilitySettings = onOpenAccessibilitySettings
         self.onRecheckAccessibility = onRecheckAccessibility
         super.init()
@@ -39,7 +36,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 rootView: SettingsView(
                     appState: appState,
                     inputSourceManager: inputSourceManager,
-                    onRecordingStateChanged: onRecordingStateChanged,
                     onOpenAccessibilitySettings: onOpenAccessibilitySettings,
                     onRecheckAccessibility: onRecheckAccessibility
                 )
@@ -64,7 +60,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        onRecordingStateChanged(false)
+        appState.activeRecordingSlot = nil
         appState.isSettingsOpen = false
         appState.isAdjustingPosition = false
         onDidClose?()
