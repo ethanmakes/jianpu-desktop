@@ -28,6 +28,20 @@ open 键谱.app
 swift test
 ```
 
+## 发版流程
+
+版本号**只在 `build.sh` 顶部 `VERSION="x.y.z"` 写一处**（打包时自动写入 `键谱.app/Contents/Info.plist` 的 `CFBundleShortVersionString`，`CFBundleVersion` 按提交数递增，不要手动改 `Info.plist`）。发版必须按以下顺序执行，确保 tag、源码快照与安装包完全对应：
+
+1. 修改 `build.sh` 顶部的 `VERSION` 并提交代码；
+2. **先 `git push`** 把包含本次修改和版本号的提交推送到远程 `main`；
+3. 在当前最新提交上打 tag 并推送（tag 必须指向打包时的这个提交）：
+   ```bash
+   git tag v1.0.4
+   git push origin v1.0.4
+   ```
+4. 运行 `./build.sh --tag v1.0.4`（脚本会在构建前校验 `VERSION` 与 tag 一致，不一致直接报错中止；通过后产出 `键谱.app` 与 `键谱-v1.0.4.zip`）；
+5. 最后在 GitHub 基于已推送的 `v1.0.4` tag 创建 Release，上传 `键谱-v1.0.4.zip`（切勿先建 Release 再补 push）。
+
 ## 形态与核心交互
 
 - **常驻菜单栏**：启动后不占 Dock，悬浮窗默认隐藏。

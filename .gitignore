@@ -3,6 +3,7 @@
 .swiftpm/
 Jianpu.app/
 键谱.app/
+键谱*.zip
 *.xcodeproj
 *.xcworkspace
 
