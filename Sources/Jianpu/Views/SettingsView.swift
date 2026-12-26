@@ -337,8 +337,23 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
+
+                Divider()
+
+                HStack {
+                    Text("版本")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("键谱 v\(Self.appVersion)")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
+    }
+
+    private static var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.2"
     }
 }
 

@@ -176,6 +176,8 @@ final class TypingFollowController {
         if isPaused {
             cancelIdleTimer()
             cancelStallTimer()
+        } else {
+            resumeIdleTimerIfNeeded()
         }
     }
 
@@ -184,6 +186,27 @@ final class TypingFollowController {
         if isPaused {
             cancelIdleTimer()
             cancelStallTimer()
+        } else {
+            resumeIdleTimerIfNeeded()
+        }
+    }
+
+    private func resumeIdleTimerIfNeeded() {
+        guard appState.positionMode == .follow,
+              !isPaused,
+              !appState.isAdjustingPosition,
+              !appState.isFollowStoppedByManualHide,
+              wasAutoShownByFollow,
+              appState.isOverlayVisible else {
+            return
+        }
+        switch appState.followStyle {
+        case .beginner:
+            resetIdleTimer()
+        case .proficient:
+            if wasAutoShownInProficientMode {
+                scheduleProficientFallbackHideTimer()
+            }
         }
     }
 

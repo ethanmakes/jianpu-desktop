@@ -18,6 +18,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let keyboardModeItem = NSMenuItem()
     private let schemeInfoItem = NSMenuItem()
     private let settingsItem = NSMenuItem()
+    private let aboutItem = NSMenuItem()
     private let quitItem = NSMenuItem()
 
     init(appState: AppState) {
@@ -60,6 +61,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         settingsItem.target = self
         settingsItem.action = #selector(handleOpenSettings)
 
+        aboutItem.title = "关于键谱"
+        aboutItem.target = self
+        aboutItem.action = #selector(handleOpenAbout)
+
         quitItem.title = "退出键谱"
         quitItem.keyEquivalent = "q"
         quitItem.target = self
@@ -74,6 +79,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(schemeInfoItem)
         menu.addItem(settingsItem)
+        menu.addItem(aboutItem)
         menu.addItem(.separator())
         menu.addItem(quitItem)
 
@@ -142,6 +148,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func handleOpenSettings() {
         onOpenSettings?()
+    }
+
+    @objc private func handleOpenAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     @objc private func handleQuit() {
