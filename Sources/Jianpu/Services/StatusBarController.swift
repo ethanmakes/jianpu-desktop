@@ -81,7 +81,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let toggleBase = appState.isOverlayVisible ? "隐藏悬浮窗" : "显示悬浮窗"
+        let toggleBase: String
+        if appState.isOverlayVisible {
+            toggleBase = "隐藏悬浮窗"
+        } else if appState.positionMode == .follow && appState.isFollowStoppedByManualHide {
+            toggleBase = "显示悬浮窗（恢复跟随）"
+        } else {
+            toggleBase = "显示悬浮窗"
+        }
         if let shortcut = appState.mainHotKey {
             toggleOverlayItem.title = "\(toggleBase)  \(shortcut.displayString)"
         } else {

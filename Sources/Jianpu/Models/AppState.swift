@@ -27,6 +27,7 @@ final class AppState: ObservableObject {
         static let hasConfiguredInputSources = "jianpu.hasConfiguredInputSources"
         static let positionMode = "jianpu.positionMode"
         static let followStyle = "jianpu.followStyle"
+        static let manualHideStopsFollow = "jianpu.manualHideStopsFollow"
         static let autoHideDelay = "jianpu.autoHideDelay"
         static let proficientPauseDelay = "jianpu.proficientPauseDelay"
         static let followVerticalOffset = "jianpu.followVerticalOffset"
@@ -132,6 +133,11 @@ final class AppState: ObservableObject {
         didSet { defaults.set(followStyle.rawValue, forKey: Keys.followStyle) }
     }
 
+    /// When enabled, manually hiding the overlay in follow mode stops automatic follow until manually shown again.
+    @Published var manualHideStopsFollow: Bool {
+        didSet { defaults.set(manualHideStopsFollow, forKey: Keys.manualHideStopsFollow) }
+    }
+
     /// Idle timeout (seconds) before overlay auto-hides in beginner follow mode (1.0...15.0, default 4.0)
     @Published var autoHideDelay: Double {
         didSet {
@@ -194,6 +200,7 @@ final class AppState: ObservableObject {
     @Published var accessibilityAuthorized: Bool = false
     @Published var followPermissionNotice: String?
     @Published var activeRecordingSlot: HotKeySlot? = nil
+    @Published var isFollowStoppedByManualHide: Bool = false
 
     var isOverlayInteractive: Bool {
         isAdjustingPosition
@@ -304,6 +311,8 @@ final class AppState: ObservableObject {
         } else {
             self.followStyle = .beginner
         }
+
+        self.manualHideStopsFollow = defaults.bool(forKey: Keys.manualHideStopsFollow)
 
         if defaults.object(forKey: Keys.autoHideDelay) != nil {
             self.autoHideDelay = min(max(defaults.double(forKey: Keys.autoHideDelay), 1.0), 15.0)

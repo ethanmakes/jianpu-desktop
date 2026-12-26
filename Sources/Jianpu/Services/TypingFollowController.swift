@@ -17,6 +17,7 @@ final class TypingFollowController {
     private var isSearchOpen = false
     private var isPaused: Bool { isRecordingHotKey || isSearchOpen }
     private var isManuallyHiddenInSession = false
+    private var wasAutoShownByFollow = false
     private var wasAutoShownInProficientMode = false
     private var lastKeystrokeDate: Date?
     private var lastLocateCheckDate: Date = .distantPast
@@ -33,12 +34,14 @@ final class TypingFollowController {
         31, 32, 34, 35, 37, 38, 40, 41, 45, 46
     ]
 
-    /// Keys that commit or end a Chinese IME composition (Space, Return, Enter, Esc, 0–9, punctuation).
+    /// Keys that commit or end a Chinese IME composition (Space, Return, Enter, 0–9, punctuation).
+    /// Note: Escape (53) is handled separately for temporary dismissal in both Beginner and Proficient follow modes.
     private static let commitKeyCodes: Set<UInt16> = [
         18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-        30, 33, 36, 39, 43, 44, 47, 49, 53, 76
+        30, 33, 36, 39, 43, 44, 47, 49, 76
     ]
 
+    private static let escapeKeyCode: UInt16 = 53
     private static let backspaceKeyCode: UInt16 = 51
 
     /// Continuation keys in beginner mode (keeps an active typing session alive).
@@ -111,6 +114,18 @@ final class TypingFollowController {
                 self?.setRecordingHotKey(isRecording)
             }
             .store(in: &cancellables)
+
+        appState.$manualHideStopsFollow
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                if !enabled && self.appState.isFollowStoppedByManualHide {
+                    self.appState.isFollowStoppedByManualHide = false
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func handlePositionModeChange(_ mode: PositionMode) {
@@ -139,6 +154,8 @@ final class TypingFollowController {
         cancelIdleTimer()
         cancelStallTimer()
         isManuallyHiddenInSession = false
+        appState.isFollowStoppedByManualHide = false
+        wasAutoShownByFollow = false
         wasAutoShownInProficientMode = false
         lastKeystrokeDate = nil
     }
@@ -174,11 +191,18 @@ final class TypingFollowController {
         guard appState.positionMode == .follow else { return }
         cancelIdleTimer()
         cancelStallTimer()
+        wasAutoShownByFollow = false
         wasAutoShownInProficientMode = false
 
         if willBecomeVisible {
+            appState.isFollowStoppedByManualHide = false
             isManuallyHiddenInSession = false
+        } else if appState.manualHideStopsFollow {
+            appState.isFollowStoppedByManualHide = true
+            isManuallyHiddenInSession = false
+            lastKeystrokeDate = nil
         } else {
+            appState.isFollowStoppedByManualHide = false
             isManuallyHiddenInSession = true
             lastKeystrokeDate = Date()
         }
@@ -186,6 +210,7 @@ final class TypingFollowController {
 
     func handleInputSourceChanged(isAllowed: Bool) {
         isManuallyHiddenInSession = false
+        wasAutoShownByFollow = false
         wasAutoShownInProficientMode = false
         lastKeystrokeDate = nil
         cancelStallTimer()
@@ -232,8 +257,23 @@ final class TypingFollowController {
     private func processKeyDown(keyCode: UInt16, hasCommandModifier: Bool) {
         guard appState.positionMode == .follow,
               !isPaused,
+              !appState.isFollowStoppedByManualHide,
               !appState.isAdjustingPosition,
               !hasCommandModifier else {
+            return
+        }
+
+        // ESC temporarily dismisses a follow-popped overlay without disabling follow or changing any setting;
+        // the next typing input triggers follow normally again.
+        if keyCode == Self.escapeKeyCode {
+            cancelStallTimer()
+            if wasAutoShownByFollow && appState.isOverlayVisible {
+                cancelIdleTimer()
+                wasAutoShownByFollow = false
+                wasAutoShownInProficientMode = false
+                isManuallyHiddenInSession = false
+                onAutoHide?()
+            }
             return
         }
 
@@ -273,6 +313,7 @@ final class TypingFollowController {
         if isLetter {
             if !appState.isOverlayVisible {
                 lastLocateCheckDate = now
+                wasAutoShownByFollow = true
                 onAutoShow?()
             } else if now.timeIntervalSince(lastLocateCheckDate) >= 1.0 {
                 lastLocateCheckDate = now
@@ -311,6 +352,7 @@ final class TypingFollowController {
             cancelStallTimer()
             cancelIdleTimer()
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownByFollow = false
                 wasAutoShownInProficientMode = false
                 onAutoHide?()
             }
@@ -320,6 +362,7 @@ final class TypingFollowController {
         if isLetter {
             // If overlay had popped up to rescue a stall, hide it immediately once user resumes typing
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownByFollow = false
                 wasAutoShownInProficientMode = false
                 cancelIdleTimer()
                 onAutoHide?()
@@ -336,6 +379,7 @@ final class TypingFollowController {
             cancelStallTimer()
             cancelIdleTimer()
             if wasAutoShownInProficientMode && appState.isOverlayVisible {
+                wasAutoShownByFollow = false
                 wasAutoShownInProficientMode = false
                 onAutoHide?()
             }
@@ -356,6 +400,7 @@ final class TypingFollowController {
                    !self.isPaused,
                    !self.appState.isAdjustingPosition,
                    self.appState.isOverlayVisible {
+                    self.wasAutoShownByFollow = false
                     self.onAutoHide?()
                 }
             }
@@ -377,12 +422,14 @@ final class TypingFollowController {
                 guard self.appState.positionMode == .follow,
                       self.appState.followStyle == .proficient,
                       !self.isPaused,
+                      !self.appState.isFollowStoppedByManualHide,
                       !self.isManuallyHiddenInSession,
                       !self.appState.isAdjustingPosition,
                       self.isInputSourceAllowed?() == true,
                       !self.appState.isOverlayVisible else {
                     return
                 }
+                self.wasAutoShownByFollow = true
                 self.wasAutoShownInProficientMode = true
                 self.onAutoShow?()
                 self.scheduleProficientFallbackHideTimer()
@@ -403,6 +450,7 @@ final class TypingFollowController {
                    !self.isPaused,
                    !self.appState.isAdjustingPosition,
                    self.appState.isOverlayVisible {
+                    self.wasAutoShownByFollow = false
                     self.wasAutoShownInProficientMode = false
                     self.onAutoHide?()
                 }

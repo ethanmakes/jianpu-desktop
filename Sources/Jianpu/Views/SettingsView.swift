@@ -130,10 +130,12 @@ struct SettingsView: View {
                             .frame(width: 56, alignment: .trailing)
                     }
 
+                    Toggle("手动隐藏，停止跟随（手动显示后恢复）", isOn: $appState.manualHideStopsFollow)
+
                     Text(
                         appState.followStyle == .beginner
-                            ? "新手模式：中文输入一打字就出现，停打超过设定时长或切英文 ABC 后自动隐藏。"
-                            : "熟练模式：平时不打扰，打字中途停顿超过阈值才出现救场，恢复打字或上屏后自动消失。"
+                            ? "新手模式：中文输入一打字就出现，停打或切英文 ABC 自动隐藏；弹出时按 Esc 可临时收起，下次打字正常再弹。"
+                            : "熟练模式：平时不打扰，打字中途停顿超过阈值才出现救场，恢复打字、上屏或按 Esc 后自动消失，下次打字正常再弹。"
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
