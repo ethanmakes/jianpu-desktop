@@ -157,17 +157,19 @@ final class TypingFollowController {
 
     private func handleFollowStyleChange() {
         let shouldHide = wasAutoShownByFollow && appState.isOverlayVisible
-        resetSessionTimers()
+        resetSessionTimers(preserveManualStop: true)
         if shouldHide {
             onAutoHide?()
         }
     }
 
-    private func resetSessionTimers() {
+    private func resetSessionTimers(preserveManualStop: Bool = false) {
         cancelIdleTimer()
         cancelStallTimer()
         isManuallyHiddenInSession = false
-        appState.isFollowStoppedByManualHide = false
+        if !preserveManualStop {
+            appState.isFollowStoppedByManualHide = false
+        }
         wasAutoShownByFollow = false
         wasAutoShownInProficientMode = false
         lastKeystrokeDate = nil
@@ -227,17 +229,30 @@ final class TypingFollowController {
         guard appState.positionMode == .follow else { return }
         cancelIdleTimer()
         cancelStallTimer()
-        wasAutoShownByFollow = false
-        wasAutoShownInProficientMode = false
 
         if willBecomeVisible {
             appState.isFollowStoppedByManualHide = false
             isManuallyHiddenInSession = false
+            // Treat manually shown overlay in follow mode as part of the active follow lifecycle
+            // so typing, commit, backspace, ESC, or idle timeout dismisses it normally.
+            wasAutoShownByFollow = true
+            switch appState.followStyle {
+            case .beginner:
+                wasAutoShownInProficientMode = false
+                resetIdleTimer()
+            case .proficient:
+                wasAutoShownInProficientMode = true
+                scheduleProficientFallbackHideTimer()
+            }
         } else if appState.manualHideStopsFollow {
+            wasAutoShownByFollow = false
+            wasAutoShownInProficientMode = false
             appState.isFollowStoppedByManualHide = true
             isManuallyHiddenInSession = false
             lastKeystrokeDate = nil
         } else {
+            wasAutoShownByFollow = false
+            wasAutoShownInProficientMode = false
             appState.isFollowStoppedByManualHide = false
             isManuallyHiddenInSession = true
             lastKeystrokeDate = Date()
