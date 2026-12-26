@@ -54,6 +54,7 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
     private let visualEffectView = NSVisualEffectView()
 
     private var isOpen = false
+    private var suppressionGeneration: UInt64 = 0
     private var previousApp: NSRunningApplication?
     private var previousInputSource: TISInputSource?
     private var cancellables = Set<AnyCancellable>()
@@ -153,6 +154,7 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
         }
 
         // 2. Record current input source & suppress auto-hide while searching
+        suppressionGeneration &+= 1
         previousInputSource = inputSourceManager.captureCurrentInputSource()
         inputSourceManager.setSuppressedForSearch(true)
 
@@ -191,9 +193,12 @@ final class SearchWindowController: NSObject, NSWindowDelegate {
         // Return focus to the previously active application
         savedApp?.activate()
 
-        // Release suppression slightly after TIS notification settles
+        // Release suppression slightly after TIS notification settles (guarded against rapid reopen)
+        let generation = suppressionGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
-            self?.inputSourceManager.setSuppressedForSearch(false)
+            guard let self, self.suppressionGeneration == generation, !self.isOpen else { return }
+            self.inputSourceManager.setSuppressedForSearch(false)
+            self.inputSourceManager.reevaluateCurrentInputSource()
         }
     }
 

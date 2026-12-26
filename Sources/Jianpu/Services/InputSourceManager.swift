@@ -52,6 +52,10 @@ final class InputSourceManager: ObservableObject {
         isSuppressedForSearch = suppressed
     }
 
+    func reevaluateCurrentInputSource() {
+        evaluateCurrentInputSource()
+    }
+
     func userDidManuallyToggleOverlay() {
         wasHiddenByInputSource = false
         appState.isOverlayVisible.toggle()
