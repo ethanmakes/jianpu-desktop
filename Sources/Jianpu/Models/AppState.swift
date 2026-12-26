@@ -19,6 +19,9 @@ final class AppState: ObservableObject {
         static let hasSavedOrigin = "jianpu.hasSavedOrigin"
         static let originX = "jianpu.originX"
         static let originY = "jianpu.originY"
+        static let hasSavedWubiOrigin = "jianpu.hasSavedWubiOrigin"
+        static let wubiOriginX = "jianpu.wubiOriginX"
+        static let wubiOriginY = "jianpu.wubiOriginY"
         static let indexFrame = "jianpu.indexFrame"
         static let keyboardFrame = "jianpu.keyboardFrame"
         static let followInputSource = "jianpu.followInputSource"
@@ -56,11 +59,10 @@ final class AppState: ObservableObject {
     @Published var opacity: Double {
         didSet {
             let clamped = min(max(opacity, 0.1), 1.0)
+            defaults.set(clamped, forKey: Keys.opacity)
             if clamped != opacity {
                 opacity = clamped
-                return
             }
-            defaults.set(clamped, forKey: Keys.opacity)
         }
     }
 
@@ -92,6 +94,18 @@ final class AppState: ObservableObject {
                 defaults.set(Double(point.y), forKey: Keys.originY)
             } else {
                 defaults.set(false, forKey: Keys.hasSavedOrigin)
+            }
+        }
+    }
+
+    @Published var wubiOrigin: CGPoint? {
+        didSet {
+            if let point = wubiOrigin {
+                defaults.set(true, forKey: Keys.hasSavedWubiOrigin)
+                defaults.set(Double(point.x), forKey: Keys.wubiOriginX)
+                defaults.set(Double(point.y), forKey: Keys.wubiOriginY)
+            } else {
+                defaults.set(false, forKey: Keys.hasSavedWubiOrigin)
             }
         }
     }
@@ -142,11 +156,10 @@ final class AppState: ObservableObject {
     @Published var autoHideDelay: Double {
         didSet {
             let clamped = min(max(autoHideDelay, 1.0), 15.0)
+            defaults.set(clamped, forKey: Keys.autoHideDelay)
             if clamped != autoHideDelay {
                 autoHideDelay = clamped
-                return
             }
-            defaults.set(clamped, forKey: Keys.autoHideDelay)
         }
     }
 
@@ -154,11 +167,10 @@ final class AppState: ObservableObject {
     @Published var proficientPauseDelay: Double {
         didSet {
             let clamped = min(max(proficientPauseDelay, 0.5), 5.0)
+            defaults.set(clamped, forKey: Keys.proficientPauseDelay)
             if clamped != proficientPauseDelay {
                 proficientPauseDelay = clamped
-                return
             }
-            defaults.set(clamped, forKey: Keys.proficientPauseDelay)
         }
     }
 
@@ -166,11 +178,10 @@ final class AppState: ObservableObject {
     @Published var followVerticalOffset: Double {
         didSet {
             let clamped = min(max(followVerticalOffset, 40.0), 160.0)
+            defaults.set(clamped, forKey: Keys.followVerticalOffset)
             if clamped != followVerticalOffset {
                 followVerticalOffset = clamped
-                return
             }
-            defaults.set(clamped, forKey: Keys.followVerticalOffset)
         }
     }
 
@@ -287,6 +298,15 @@ final class AppState: ObservableObject {
             )
         } else {
             self.savedOrigin = nil
+        }
+
+        if defaults.bool(forKey: Keys.hasSavedWubiOrigin) {
+            self.wubiOrigin = CGPoint(
+                x: defaults.double(forKey: Keys.wubiOriginX),
+                y: defaults.double(forKey: Keys.wubiOriginY)
+            )
+        } else {
+            self.wubiOrigin = nil
         }
 
         self.indexFrame = Self.loadFrame(from: defaults, forKey: Keys.indexFrame)

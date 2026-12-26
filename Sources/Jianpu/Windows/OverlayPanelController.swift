@@ -141,7 +141,18 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _ in
-                self?.applyFrameForCurrentMode()
+                guard let self else { return }
+                if self.appState.positionMode == .follow {
+                    if self.appState.isAdjustingPosition {
+                        self.resizePreservingOrigin()
+                    } else if self.appState.isOverlayVisible {
+                        self.applyFollowPositionFrame(onlyIfScreenChanged: false)
+                    } else {
+                        self.resizePreservingOrigin()
+                    }
+                } else {
+                    self.applyFrameForCurrentMode()
+                }
             }
             .store(in: &cancellables)
 
@@ -192,7 +203,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         let baseSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
 
         if appState.currentScheme.isWubi {
-            let origin = appState.savedOrigin.map { clampOrigin($0, size: baseSize) }
+            let origin = appState.wubiOrigin.map { clampOrigin($0, size: baseSize) }
                 ?? defaultOrigin(for: baseSize)
             panel.setFrame(NSRect(origin: origin, size: baseSize), display: true)
             return
@@ -239,10 +250,20 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         return NSPoint(x: round(x), y: round(y))
     }
 
+    private func resizePreservingOrigin() {
+        isUpdatingFrame = true
+        defer { isUpdatingFrame = false }
+        let targetSize = Self.defaultSize(for: appState.currentScheme, displayMode: appState.displayMode)
+        let origin = clampOrigin(panel.frame.origin, size: targetSize)
+        panel.setFrame(NSRect(origin: origin, size: targetSize), display: true)
+    }
+
     private func showPanel() {
         animationGeneration &+= 1
-        if appState.positionMode == .follow && !appState.isAdjustingPosition {
-            applyFollowPositionFrame()
+        if appState.positionMode == .follow {
+            if !panel.isVisible || !appState.isAdjustingPosition {
+                applyFollowPositionFrame(onlyIfScreenChanged: false)
+            }
         } else {
             applyFrameForCurrentMode()
         }
@@ -321,17 +342,17 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard panel.isVisible, !isUpdatingFrame else { return }
-        // Do not overwrite saved fixed-mode position when repositioning automatically in follow mode
-        guard appState.positionMode == .fixed || appState.isAdjustingPosition else { return }
+        // Only persist coordinates in fixed mode so temporary follow-mode adjustments never pollute fixed positions
+        guard appState.positionMode == .fixed else { return }
         if appState.currentScheme.isWubi {
-            appState.savedOrigin = panel.frame.origin
+            appState.wubiOrigin = panel.frame.origin
         } else {
             appState.setSavedFrame(panel.frame, for: appState.displayMode)
         }
     }
 
     func windowDidResize(_ notification: Notification) {
-        guard panel.isVisible, !isUpdatingFrame, !appState.currentScheme.isWubi else { return }
+        guard panel.isVisible, !isUpdatingFrame, appState.positionMode == .fixed, !appState.currentScheme.isWubi else { return }
         appState.setSavedFrame(panel.frame, for: appState.displayMode)
     }
 }
