@@ -11,6 +11,17 @@ CONTENTS_DIR="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 
+# Since the macOS 27 SDK, SwiftUI's @State is a macro whose compiler plugin ships
+# only with Xcode, so Command Line Tools alone cannot build against that SDK.
+# Prefer Xcode when it is installed, unless the caller chose a toolchain or SDK.
+XCODE_DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+if [[ -z "${DEVELOPER_DIR:-}" && -z "${SDKROOT:-}" \
+    && "$(xcode-select -p 2>/dev/null || true)" == *"/CommandLineTools"* \
+    && -d "$XCODE_DEVELOPER_DIR" ]]; then
+    export DEVELOPER_DIR="$XCODE_DEVELOPER_DIR"
+    echo "==> Command Line Tools selected; using Xcode at ${DEVELOPER_DIR}"
+fi
+
 echo "==> Building ${BIN_NAME} (release)..."
 # shellcheck disable=SC2086
 swift build ${SWIFT_BUILD_FLAGS:-} -c release -Xswiftc -Osize
