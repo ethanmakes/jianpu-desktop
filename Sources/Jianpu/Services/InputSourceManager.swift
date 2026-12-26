@@ -34,9 +34,21 @@ final class InputSourceManager: ObservableObject {
             .sink { [weak self] enabled in
                 guard let self else { return }
                 if !enabled {
+                    let shouldRestore = self.wasHiddenByInputSource && self.appState.positionMode == .fixed
                     self.wasHiddenByInputSource = false
+                    if shouldRestore && !self.appState.isOverlayVisible {
+                        self.appState.isOverlayVisible = true
+                    }
                 }
                 self.evaluateCurrentInputSource()
+            }
+            .store(in: &cancellables)
+
+        appState.$enabledInputSourceIDs
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.evaluateCurrentInputSource()
             }
             .store(in: &cancellables)
     }
