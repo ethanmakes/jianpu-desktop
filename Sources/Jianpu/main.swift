@@ -99,6 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onboardingController.show()
         }
     }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if appState?.activeRecordingSlot != nil {
+            appState.activeRecordingSlot = nil
+        }
+    }
 }
 
 MainActor.assumeIsolated {

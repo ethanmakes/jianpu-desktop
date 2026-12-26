@@ -36,6 +36,12 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        if appState.activeRecordingSlot != nil {
+            appState.activeRecordingSlot = nil
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         appState.activeRecordingSlot = nil
     }

@@ -11,6 +11,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let onRecheckAccessibility: () -> Void
     private var window: NSWindow?
     private var didOpenTemporaryPreview = false
+    private var didUnlockAdjustingForSettings = false
     private var cancellables = Set<AnyCancellable>()
 
     var onWillOpen: (() -> Void)?
@@ -78,17 +79,29 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 didOpenTemporaryPreview = true
                 appState.isOverlayVisible = true
             }
-            appState.isAdjustingPosition = true
+            if !wasAlreadyOpen && !appState.isAdjustingPosition {
+                didUnlockAdjustingForSettings = true
+                appState.isAdjustingPosition = true
+            }
         }
         onWillOpen?()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        if appState.activeRecordingSlot != nil {
+            appState.activeRecordingSlot = nil
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         appState.activeRecordingSlot = nil
         appState.isSettingsOpen = false
-        appState.isAdjustingPosition = false
+        if didUnlockAdjustingForSettings {
+            didUnlockAdjustingForSettings = false
+            appState.isAdjustingPosition = false
+        }
         if didOpenTemporaryPreview {
             didOpenTemporaryPreview = false
             if appState.positionMode == .fixed && appState.isOverlayVisible {
