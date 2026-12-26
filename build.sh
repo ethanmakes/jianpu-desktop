@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Single source of truth for release version (do NOT manually edit Info.plist)
-VERSION="1.0.3"
+VERSION="1.0.4"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
