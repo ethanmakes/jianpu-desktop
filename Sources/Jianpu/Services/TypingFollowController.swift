@@ -43,6 +43,7 @@ final class TypingFollowController {
 
     private static let escapeKeyCode: UInt16 = 53
     private static let backspaceKeyCode: UInt16 = 51
+    private static let proficientFallbackHideDelay: TimeInterval = 10.0
 
     /// Continuation keys in beginner mode (keeps an active typing session alive).
     private static let beginnerContinuationKeyCodes: Set<UInt16> = commitKeyCodes.union([backspaceKeyCode])
@@ -85,7 +86,7 @@ final class TypingFollowController {
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                self?.resetSessionTimers()
+                self?.handleFollowStyleChange()
             }
             .store(in: &cancellables)
 
@@ -145,8 +146,20 @@ final class TypingFollowController {
             if appState.isAdjustingPosition {
                 appState.isAdjustingPosition = false
             }
+            // Start follow mode from a clean hidden slate so a fixed-mode overlay doesn't linger stuck
+            if appState.isOverlayVisible {
+                onAutoHide?()
+            }
             resetSessionTimers()
             startMonitoring()
+        }
+    }
+
+    private func handleFollowStyleChange() {
+        let shouldHide = wasAutoShownByFollow && appState.isOverlayVisible
+        resetSessionTimers()
+        if shouldHide {
+            onAutoHide?()
         }
     }
 
@@ -233,18 +246,29 @@ final class TypingFollowController {
 
     func handleInputSourceChanged(isAllowed: Bool) {
         isManuallyHiddenInSession = false
-        wasAutoShownByFollow = false
-        wasAutoShownInProficientMode = false
         lastKeystrokeDate = nil
         cancelStallTimer()
 
-        guard appState.positionMode == .follow else { return }
+        guard appState.positionMode == .follow else {
+            wasAutoShownByFollow = false
+            wasAutoShownInProficientMode = false
+            return
+        }
+
         if !isAllowed {
             cancelIdleTimer()
+            wasAutoShownByFollow = false
+            wasAutoShownInProficientMode = false
             if appState.isOverlayVisible {
                 onAutoHide?()
             }
+        } else if !appState.isOverlayVisible {
+            wasAutoShownByFollow = false
+            wasAutoShownInProficientMode = false
         }
+        // When switching between two allowed Chinese input sources while the follow overlay is already visible,
+        // intentionally keep wasAutoShownByFollow / wasAutoShownInProficientMode and active idle/fallback timers intact
+        // so typing, commit, backspace, ESC, and fallback auto-hide continue to work properly.
     }
 
     // MARK: - Monitoring
@@ -462,7 +486,7 @@ final class TypingFollowController {
 
     private func scheduleProficientFallbackHideTimer() {
         cancelIdleTimer()
-        let fallbackDelay = max(appState.autoHideDelay, 10.0)
+        let fallbackDelay = Self.proficientFallbackHideDelay
         idleTimer = Timer.scheduledTimer(withTimeInterval: fallbackDelay, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
