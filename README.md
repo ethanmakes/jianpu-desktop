@@ -93,3 +93,7 @@ swift test
 ## 数据来源
 
 全部八套方案数据（`Sources/JianpuCore/Resources/Data/schemes/*.json`）、422 个合法音节表（`syllables.json`）与例字表（`examples.json`）直接复用自 [ethanmakes/jianpu](https://github.com/ethanmakes/jianpu)，离线打包在 App 内，零网络请求。
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
